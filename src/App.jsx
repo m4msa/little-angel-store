@@ -20,7 +20,16 @@ import QuickNavSubHeader from './components/QuickNavSubHeader';
 import SplashTransition from './components/SplashTransition';
 import { initialProducts, initialCategories } from './data/mockProducts';
 import { Sparkles, CheckCircle2, Heart, MessageCircle, ArrowLeft, Search, X } from 'lucide-react';
-import { ROLE_PRESETS, EMPTY_PERMISSIONS, getEffectivePermissions } from './utils/permissionRules';
+import {
+  EMPTY_PERMISSIONS,
+  canAccessUsersTab,
+  canAccessReviewsTab,
+  canAccessOrdersTab,
+  canAccessProductsTab,
+  canAccessCategoriesTab,
+  canAccessSettingsTab,
+  ROLE_PRESETS
+} from './utils/permissionRules';
 import api from './services/api';
 
 // ── Lazy-loaded heavy chunks ─────────────────────────────────────────────────
@@ -107,17 +116,22 @@ export default function App() {
 
   const [cart, setCart] = useState(() => {
     const saved = localStorage.getItem('angel_cart');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
-  const [orders, setOrders] = useState(() => {
-    const saved = localStorage.getItem('angel_orders');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [orders, setOrders] = useState([]);
 
   const [wishlist, setWishlist] = useState(() => {
     const saved = localStorage.getItem('angel_wishlist');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   // Global Store Settings (Colors, Names, Socials, Shipping & Coupons)
@@ -152,28 +166,73 @@ export default function App() {
   });
 
   const handleUpdateSettings = async (newSettings) => {
-    const merged = { ...storeSettings, ...newSettings };
-    setStoreSettings(merged);
-    localStorage.setItem('angel_store_settings', JSON.stringify(merged));
     try {
-      await api.updateSettings(newSettings);
+      const saved = await api.updateSettings(newSettings);
+      const merged = { ...storeSettings, ...(saved || newSettings) };
+      setStoreSettings(merged);
+      localStorage.setItem('angel_store_settings', JSON.stringify(merged));
     } catch (err) {
-      console.warn('[API] Settings saved locally (offline mode):', err.message);
+      showToast(err?.message || 'تعذر حفظ الإعدادات');
     }
   };
 
-  // Real-time synchronization with Backend Database API
+  // Helper: checks if user object has staff/admin panel access
+  const checkIsStaff = (user) => {
+    if (!user) return false;
+    if (['admin', 'supervisor', 'editor', 'order_specialist'].includes(user.role)) return true;
+    return (
+      canAccessProductsTab(user) ||
+      canAccessCategoriesTab(user) ||
+      canAccessOrdersTab(user) ||
+      canAccessReviewsTab(user) ||
+      canAccessUsersTab(user) ||
+      canAccessSettingsTab(user)
+    );
+  };
+
+  // Fetch protected resources for an authenticated user
+  const syncAuthenticatedData = async (authUser) => {
+    if (!authUser || !api.getAuthToken()) return;
+    try {
+      const promises = [api.getOrders().catch(() => null)];
+      if (authUser.role === 'admin' || canAccessUsersTab(authUser)) {
+        promises.push(api.getUsers().catch(() => null));
+      } else {
+        promises.push(Promise.resolve(null));
+      }
+      if (authUser.role === 'admin' || canAccessReviewsTab(authUser)) {
+        promises.push(api.getReviews().catch(() => null));
+      } else {
+        promises.push(Promise.resolve(null));
+      }
+
+      const [ordersRes, usersRes, reviewsRes] = await Promise.all(promises);
+      if (Array.isArray(ordersRes)) setOrders(ordersRes);
+      if (Array.isArray(usersRes)) setUsersList(usersRes);
+      if (Array.isArray(reviewsRes)) setReviewsList(reviewsRes);
+    } catch {}
+  };
+
+  // Real-time synchronization with Backend Database API (public storefront + authenticated session)
   useEffect(() => {
     let isMounted = true;
+
+    // Purge any legacy insecure caches from older versions
+    try {
+      localStorage.removeItem('angel_users_v2');
+      localStorage.removeItem('angel_users');
+      localStorage.removeItem('angel_orders');
+    } catch {}
+
     async function syncWithBackend() {
       try {
-        const [pRes, cRes, oRes, uRes, sRes, rRes] = await Promise.allSettled([
+        const hasToken = Boolean(api.getAuthToken());
+        const [pRes, cRes, sRes, rRes, meRes] = await Promise.allSettled([
           api.getProducts(),
           api.getCategories(),
-          api.getOrders(),
-          api.getUsers(),
           api.getSettings(),
-          api.getReviews()
+          api.getReviews(),
+          hasToken ? api.getMe() : Promise.resolve(null)
         ]);
 
         if (!isMounted) return;
@@ -184,20 +243,31 @@ export default function App() {
         if (cRes.status === 'fulfilled' && Array.isArray(cRes.value) && cRes.value.length > 0) {
           setCategories(cRes.value);
         }
-        if (oRes.status === 'fulfilled' && Array.isArray(oRes.value)) {
-          setOrders(oRes.value);
-        }
-        if (uRes.status === 'fulfilled' && Array.isArray(uRes.value) && uRes.value.length > 0) {
-          setUsersList(uRes.value);
-        }
         if (sRes.status === 'fulfilled' && sRes.value && typeof sRes.value === 'object') {
           setStoreSettings(prev => ({ ...prev, ...sRes.value }));
         }
-        if (rRes.status === 'fulfilled' && Array.isArray(rRes.value) && rRes.value.length > 0) {
+        if (rRes.status === 'fulfilled' && Array.isArray(rRes.value)) {
           setReviewsList(rRes.value);
         }
+
+        if (hasToken) {
+          if (meRes.status === 'fulfilled' && meRes.value?.user) {
+            const verifiedUser = meRes.value.user;
+            setCurrentUser(verifiedUser);
+            const staffFlag = Boolean(meRes.value.isStaff || checkIsStaff(verifiedUser));
+            setIsAdminLoggedIn(staffFlag);
+            await syncAuthenticatedData(verifiedUser);
+          } else if (meRes.status === 'rejected' && meRes.reason?.status === 401) {
+            api.clearAuthToken();
+            setCurrentUser(null);
+            setIsAdminLoggedIn(false);
+            setOrders([]);
+            setUsersList([]);
+            sessionStorage.removeItem('angel_admin_logged');
+          }
+        }
       } catch (err) {
-        console.warn('[API] Backend sync fallback to local storage:', err.message);
+        console.warn('[API] Backend sync warning:', err.message);
       }
     }
 
@@ -218,286 +288,11 @@ export default function App() {
     }
   }, [storeSettings]);
 
-  // Default Seed Users (Admin, Supervisors with category permissions, & Sample Customers)
-  const defaultUsers = [
-    {
-      id: 'USR-ADMIN',
-      name: 'مدير المتجر العام',
-      email: 'msaawadi2016@gmail.com',
-      phone: '0550000000',
-      city: 'الرياض',
-      address: 'حي النرجس، شارع عثمان بن عفان',
-      password: '12345678',
-      role: 'admin',
-      createdAt: '2026-01-01',
-      permissions: {
-        categoriesMode: 'all',
-        allowedCategories: [],
-        canAddProduct: true,
-        canEditProduct: true,
-        canDeleteProduct: true,
-        canEditPrice: true,
-        canToggleStock: true,
-        canToggleCustomName: true,
-        canAddCategory: true,
-        canEditCategory: true,
-        canDeleteCategory: true,
-        canManageOrders: true,
-        canManageSettings: true,
-        canManageUsers: true
-      }
-    },
-    {
-      id: 'USR-SUP-1',
-      name: 'ريم القحطاني (مشرفة أطقم وتطريز)',
-      email: 'reem@littleangel.com',
-      phone: '0551122334',
-      city: 'الرياض',
-      address: 'حي الملقا - شارع التحلية',
-      password: '123',
-      role: 'supervisor',
-      createdAt: '2026-02-01',
-      permissions: {
-        categoriesMode: 'custom',
-        allowedCategories: ['hospital-sets', 'custom-embroidery', 'baby-clothes', 'swaddles'],
-        canAddProduct: true,
-        canEditProduct: true,
-        canDeleteProduct: false,
-        canEditPrice: true,
-        canToggleStock: true,
-        canToggleCustomName: true,
-        canAddCategory: false,
-        canEditCategory: false,
-        canDeleteCategory: false,
-        canManageOrders: true,
-        canManageSettings: false,
-        canManageUsers: false
-      }
-    },
-    {
-      id: 'USR-ORD-1',
-      name: 'خالد الدوسري (مسؤول مبيعات وشحن)',
-      email: 'khaled@littleangel.com',
-      phone: '0559988776',
-      city: 'جدة',
-      address: 'حي الشاطئ - طريق الكورنيش',
-      password: '123',
-      role: 'order_specialist',
-      createdAt: '2026-02-10',
-      permissions: {
-        categoriesMode: 'all',
-        allowedCategories: [],
-        canAddProduct: false,
-        canEditProduct: false,
-        canDeleteProduct: false,
-        canEditPrice: false,
-        canToggleStock: false,
-        canToggleCustomName: false,
-        canAddCategory: false,
-        canEditCategory: false,
-        canDeleteCategory: false,
-        canManageOrders: true,
-        canManageSettings: false,
-        canManageUsers: false
-      }
-    },
-    {
-      id: 'USR-AMJAD',
-      name: 'امجد البركاني (مسؤول توفر ومخزون)',
-      email: 'ama2026@gmail.com',
-      phone: '555545555',
-      city: 'الرياض',
-      address: 'العزيزه',
-      password: '12345678',
-      role: 'editor',
-      createdAt: '2026-02-25',
-      permissions: {
-        categoriesMode: 'all',
-        allowedCategories: [],
-        canAddProduct: false,
-        canUploadProductImages: false,
-        canUploadProductVideos: false,
-        canEditProduct: false,
-        canEditProductBasic: false,
-        canEditPrice: false,
-        canEditProductImages: false,
-        canEditProductVideos: false,
-        canDeleteProduct: false,
-        canToggleStock: true,
-        canToggleCustomName: false,
-        canAddCategory: false,
-        canEditCategory: false,
-        canDeleteCategory: false,
-        canManageCategories: false,
-        canManageOrders: false,
-        canManageReviews: false,
-        canManageSettings: false,
-        canManageUsers: false
-      }
-    },
-    {
-      id: 'USR-101',
-      name: 'سارة عبدالله',
-      email: 'sarah@gmail.com',
-      phone: '0551234567',
-      city: 'الرياض',
-      address: 'حي الياسمين، شارع أنس بن مالك، فيلا 14',
-      password: '123',
-      role: 'customer',
-      createdAt: '2026-02-15',
-      permissions: {
-        categoriesMode: 'none',
-        allowedCategories: [],
-        canAddProduct: false,
-        canEditProduct: false,
-        canDeleteProduct: false,
-        canEditPrice: false,
-        canToggleStock: false,
-        canToggleCustomName: false,
-        canAddCategory: false,
-        canEditCategory: false,
-        canDeleteCategory: false,
-        canManageOrders: false,
-        canManageSettings: false,
-        canManageUsers: false
-      }
-    },
-    {
-      id: 'USR-102',
-      name: 'نورة العتيبي',
-      email: 'noura@gmail.com',
-      phone: '0501239876',
-      city: 'الدمام',
-      address: 'حي المزروعية - شارع الملك سعود',
-      password: '123',
-      role: 'customer',
-      createdAt: '2026-02-20',
-      permissions: {
-        categoriesMode: 'none',
-        allowedCategories: [],
-        canAddProduct: false,
-        canEditProduct: false,
-        canDeleteProduct: false,
-        canEditPrice: false,
-        canToggleStock: false,
-        canToggleCustomName: false,
-        canAddCategory: false,
-        canEditCategory: false,
-        canDeleteCategory: false,
-        canManageOrders: false,
-        canManageSettings: false,
-        canManageUsers: false
-      }
-    }
-  ];
+  // Users list is ONLY populated from authenticated backend when currentUser has user-management permission
+  const [usersList, setUsersList] = useState([]);
 
-  const [usersList, setUsersList] = useState(() => {
-    const saved = localStorage.getItem('angel_users_v2') || localStorage.getItem('angel_users');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length >= 1) {
-          const existingEmails = new Set(parsed.map(u => u && (u.email || '').toLowerCase()));
-          const missingDefaults = defaultUsers.filter(d => d.email && !existingEmails.has(d.email.toLowerCase()));
-          const mergedList = missingDefaults.length > 0 ? [...parsed, ...missingDefaults] : parsed;
-          return mergedList.map(u => {
-            if (u && (u.email === 'ama2026@gmail.com' || u.id === 'USR-AMJAD')) {
-              const defaultAmjad = defaultUsers.find(d => d.id === 'USR-AMJAD');
-              return {
-                ...defaultAmjad,
-                ...u,
-                role: u.role || 'editor',
-                permissions: {
-                  ...EMPTY_PERMISSIONS,
-                  ...(defaultAmjad ? defaultAmjad.permissions : {}),
-                  ...(u.permissions || {})
-                }
-              };
-            }
-            return {
-              ...u,
-              permissions: {
-                ...EMPTY_PERMISSIONS,
-                ...(getEffectivePermissions(u) || {}),
-                ...(u.permissions || {})
-              }
-            };
-          });
-        }
-      } catch (e) {}
-    }
-    return defaultUsers;
-  });
-
-  useEffect(() => {
-    localStorage.setItem('angel_users_v2', JSON.stringify(usersList));
-    localStorage.setItem('angel_users', JSON.stringify(usersList));
-  }, [usersList]);
-
-  // Customer Reviews & Ratings state
-  const [reviewsList, setReviewsList] = useState(() => {
-    const saved = localStorage.getItem('angel_store_reviews');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {}
-    }
-    return [
-      {
-        id: 'REV-101',
-        productId: 1,
-        productName: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
-        customerName: 'أم ريان السبيعي',
-        customerEmail: 'am.rayan@gmail.com',
-        customerPhone: '0559988776',
-        rating: 5,
-        comment: 'ما شاء الله تبارك الله، جودة القماش والتطريز تفوق الخيال! التغليف ملكي فاخر والتوصيل سريع جداً.',
-        createdAt: '2026-11-26T14:20:00Z',
-        isVisible: true,
-        status: 'approved'
-      },
-      {
-        id: 'REV-102',
-        productId: 2,
-        productName: 'طقم استقبال لؤلؤي دانتيل ناعم مع تطريز الاسم بالخيط الذهبي',
-        customerName: 'نورة الشمري',
-        customerEmail: 'noura.alshammari@gmail.com',
-        customerPhone: '0561234890',
-        rating: 5,
-        comment: 'الخامة جداً ناعمة ومناسبة للمستشفى، وتطريز الاسم بالخيط الذهبي أعطى فخامة لا توصف. شكراً لكم!',
-        createdAt: '2026-11-26T18:45:00Z',
-        isVisible: true,
-        status: 'approved'
-      },
-      {
-        id: 'REV-103',
-        productId: 1,
-        productName: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
-        customerName: 'فيصل الحربي',
-        customerEmail: 'faisal.harbi99@gmail.com',
-        customerPhone: '0505544332',
-        rating: 5,
-        comment: 'وصلني في وقت قياسي والهدية نالت إعجاب الأهل كثيراً، التغليف يبيض الوجه وتفاصيل الاسم متقنة للغاية.',
-        createdAt: '2026-11-27T10:15:00Z',
-        isVisible: false,
-        status: 'pending'
-      },
-      {
-        id: 'REV-104',
-        productId: 3,
-        productName: 'مهاد بيبي شتوي ثقيل بطانة صوف تيدي دافئ',
-        customerName: 'هند القحطاني',
-        customerEmail: 'hend.qahtani@gmail.com',
-        customerPhone: '0558877112',
-        rating: 4,
-        comment: 'المهاد دافئ جداً ومريح للطفل في الشتاء.',
-        createdAt: '2026-11-27T11:30:00Z',
-        isVisible: false,
-        status: 'hidden'
-      }
-    ];
-  });
+  // Customer Reviews & Ratings state (only public approved reviews loaded via API)
+  const [reviewsList, setReviewsList] = useState([]);
 
   useEffect(() => {
     localStorage.setItem('angel_store_reviews', JSON.stringify(reviewsList));
@@ -530,6 +325,12 @@ export default function App() {
   }, [products, reviewsList]);
 
   const [currentUser, setCurrentUser] = useState(() => {
+    if (!api.getAuthToken()) {
+      try {
+        localStorage.removeItem('angel_current_user');
+      } catch {}
+      return null;
+    }
     const saved = localStorage.getItem('angel_current_user');
     if (saved) {
       try {
@@ -539,21 +340,34 @@ export default function App() {
     return null;
   });
 
+  // Admin authentication state (requires real backend token + staff user)
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => {
+    return Boolean(
+      api.getAuthToken() &&
+      sessionStorage.getItem('angel_admin_logged') === 'true' &&
+      checkIsStaff(currentUser)
+    );
+  });
+
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && api.getAuthToken()) {
       localStorage.setItem('angel_current_user', JSON.stringify(currentUser));
-      if (currentUser.role === 'admin') {
-        setIsAdminLoggedIn(true);
+      const staff = checkIsStaff(currentUser);
+      setIsAdminLoggedIn(staff);
+      if (staff) {
         sessionStorage.setItem('angel_admin_logged', 'true');
+      } else {
+        sessionStorage.removeItem('angel_admin_logged');
       }
     } else {
       localStorage.removeItem('angel_current_user');
+      sessionStorage.removeItem('angel_admin_logged');
     }
   }, [currentUser]);
 
   // Synchronize currentUser with usersList whenever usersList changes (0ms instant reactivity)
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !Array.isArray(usersList) || usersList.length === 0) return;
     const freshUser = usersList.find(u => 
       u && (
         (u.id && currentUser.id && u.id === currentUser.id) ||
@@ -565,7 +379,6 @@ export default function App() {
       const roleChanged = freshUser.role !== currentUser.role;
       const nameChanged = freshUser.name !== currentUser.name;
       if (permsChanged || roleChanged || nameChanged) {
-        console.log('[RBAC Sync] Instant reactive update for currentUser:', freshUser.id, freshUser.permissions);
         setCurrentUser(prev => ({
           ...prev,
           ...freshUser,
@@ -620,25 +433,12 @@ export default function App() {
       console.warn('[Sync] BroadcastChannel not supported:', e.message);
     }
 
-    const handleStorageChange = (e) => {
-      if (e.key === 'angel_users_v2' && e.newValue) {
-        try {
-          const updatedUsers = JSON.parse(e.newValue);
-          if (Array.isArray(updatedUsers)) {
-            setUsersList(updatedUsers);
-          }
-        } catch (err) {}
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-
     return () => {
       if (channel) channel.close();
-      window.removeEventListener('storage', handleStorageChange);
     };
   }, []);
 
-  // Live Cross-Device Push via Server-Sent Events (SSE) & Fast Sync Polling
+  // Live Cross-Device Push via Server-Sent Events (SSE) & Authenticated Sync Polling
   useEffect(() => {
     let evtSource = null;
     let pollInterval = null;
@@ -650,26 +450,24 @@ export default function App() {
           try {
             const data = JSON.parse(event.data);
             if (data.type === 'PERMISSIONS_UPDATED' && data.payload) {
-              const { userId, user, permissions, role } = data.payload;
+              const { userId, permissions, role } = data.payload;
               setUsersList(prev => prev.map(u => {
-                if (u.id === userId || (user && user.email && u.email && u.email.toLowerCase() === user.email.toLowerCase())) {
+                if (u.id === userId) {
                   return {
                     ...u,
-                    ...(user || {}),
-                    role: role || (user ? user.role : u.role),
-                    permissions: { ...EMPTY_PERMISSIONS, ...(permissions || (user ? user.permissions : {})) }
+                    role: role || u.role,
+                    permissions: { ...EMPTY_PERMISSIONS, ...(permissions || {}) }
                   };
                 }
                 return u;
               }));
               setCurrentUser(prev => {
                 if (!prev) return prev;
-                if (prev.id === userId || (user && user.email && prev.email && prev.email.toLowerCase() === user.email.toLowerCase())) {
+                if (prev.id === userId) {
                   return {
                     ...prev,
-                    ...(user || {}),
-                    role: role || (user ? user.role : prev.role),
-                    permissions: { ...EMPTY_PERMISSIONS, ...(permissions || (user ? user.permissions : {})) }
+                    role: role || prev.role,
+                    permissions: { ...EMPTY_PERMISSIONS, ...(permissions || {}) }
                   };
                 }
                 return prev;
@@ -678,53 +476,57 @@ export default function App() {
             if (data.type === 'REVIEWS_UPDATED') {
               try {
                 const freshReviews = await api.getReviews();
-                if (Array.isArray(freshReviews) && freshReviews.length > 0) {
+                if (Array.isArray(freshReviews)) {
                   setReviewsList(prev => JSON.stringify(freshReviews) !== JSON.stringify(prev) ? freshReviews : prev);
                 }
               } catch (e) {}
             }
           } catch (e) {}
         };
-        evtSource.onerror = () => {
-          // EventSource will auto-reconnect
-        };
+        evtSource.onerror = () => {};
       }
     } catch (e) {
       console.warn('[Sync] EventSource initialization failed:', e.message);
     }
 
-    // Fast polling fallback every 2.5 seconds to guarantee instant updates on mobile phones across tunnels
+    // Periodic sync every 4 seconds (only accesses protected endpoints if user has an active token)
     pollInterval = setInterval(async () => {
       try {
-        const [freshUsers, freshReviews] = await Promise.all([
-          api.getUsers().catch(() => null),
-          api.getReviews().catch(() => null)
-        ]);
-        if (Array.isArray(freshUsers) && freshUsers.length > 0) {
-          setUsersList(prev => {
-            const hasChanged = JSON.stringify(freshUsers) !== JSON.stringify(prev);
-            return hasChanged ? freshUsers : prev;
-          });
+        const freshReviews = await api.getReviews().catch(() => null);
+        if (Array.isArray(freshReviews)) {
+          setReviewsList(prev => JSON.stringify(freshReviews) !== JSON.stringify(prev) ? freshReviews : prev);
         }
-        if (Array.isArray(freshReviews) && freshReviews.length > 0) {
-          setReviewsList(prev => {
-            const hasChanged = JSON.stringify(freshReviews) !== JSON.stringify(prev);
-            return hasChanged ? freshReviews : prev;
+
+        if (api.getAuthToken()) {
+          const meRes = await api.getMe().catch((err) => {
+            if (err?.status === 401) {
+              api.clearAuthToken();
+              setCurrentUser(null);
+              setIsAdminLoggedIn(false);
+              setOrders([]);
+              setUsersList([]);
+            }
+            return null;
           });
+
+          if (meRes?.user) {
+            setCurrentUser(prev => JSON.stringify(prev) !== JSON.stringify(meRes.user) ? meRes.user : prev);
+            if (meRes.user.role === 'admin' || canAccessUsersTab(meRes.user)) {
+              const freshUsers = await api.getUsers().catch(() => null);
+              if (Array.isArray(freshUsers)) {
+                setUsersList(prev => JSON.stringify(freshUsers) !== JSON.stringify(prev) ? freshUsers : prev);
+              }
+            }
+          }
         }
       } catch (err) {}
-    }, 2500);
+    }, 4000);
 
     return () => {
       if (evtSource) evtSource.close();
       if (pollInterval) clearInterval(pollInterval);
     };
   }, []);
-
-  // Admin authentication state
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => {
-    return sessionStorage.getItem('angel_admin_logged') === 'true';
-  });
 
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedCategoryForView, setSelectedCategoryForView] = useState(null);
@@ -1165,10 +967,6 @@ export default function App() {
   }, [cart]);
 
   useEffect(() => {
-    localStorage.setItem('angel_orders', JSON.stringify(orders));
-  }, [orders]);
-
-  useEffect(() => {
     localStorage.setItem('angel_wishlist', JSON.stringify(wishlist));
   }, [wishlist]);
 
@@ -1178,84 +976,55 @@ export default function App() {
   };
 
   // Admin Login / Logout handlers
-  const handleAdminLoginSuccess = (operatorUser = null) => {
+  const handleAdminLoginSuccess = async (operatorUser = null, token = null) => {
+    if (token) {
+      api.setAuthToken(token);
+    }
     if (operatorUser) {
-      const liveUser = usersList.find(u => u && (u.id === operatorUser.id || (u.email && u.email.toLowerCase() === (operatorUser.email || '').toLowerCase()))) || operatorUser;
-      setCurrentUser(liveUser);
+      setCurrentUser(operatorUser);
       setIsAdminLoggedIn(true);
       sessionStorage.setItem('angel_admin_logged', 'true');
-      const roleLabel = ROLE_PRESETS[liveUser.role]?.label || liveUser.role || 'مسؤول';
-      showToast(`مرحباً بك يا ${liveUser.name} (${roleLabel})! تم تسجيل الدخول بنجاح`);
-    } else {
-      const adminUser = usersList.find(u => u.role === 'admin') || defaultUsers[0];
-      setCurrentUser(adminUser);
-      setIsAdminLoggedIn(true);
-      sessionStorage.setItem('angel_admin_logged', 'true');
-      showToast('أهلاً بك يا مدير المتجر! تم تسجيل الدخول بنجاح');
+      const roleLabel = ROLE_PRESETS[operatorUser.role]?.label || operatorUser.role || 'مسؤول';
+      showToast(`مرحباً بك يا ${operatorUser.name} (${roleLabel})! تم تسجيل الدخول بنجاح`);
+      await syncAuthenticatedData(operatorUser);
     }
   };
 
   const handleAdminLogout = () => {
+    api.clearAuthToken();
+    setCurrentUser(null);
     setIsAdminLoggedIn(false);
+    setOrders([]);
+    setUsersList([]);
     sessionStorage.removeItem('angel_admin_logged');
+    api.getReviews().then(r => { if (Array.isArray(r)) setReviewsList(r); }).catch(() => {});
     navigateTo('store');
     showToast('تم تسجيل الخروج وقفل لوحة التحكم بأمان');
   };
 
-  // Customer Account handlers (Login, Register, Profile, Logout)
-  const handleUserLogin = (identifier, password) => {
-    const cleanId = (identifier || '').trim().toLowerCase();
-    const cleanPass = (password || '').trim();
-
-    // 1. Check if admin credentials
-    const adminEmails = [
-      'msaawadi2016@gmail.com',
-      'admin@littleangel.com',
-      'littleangel@gmail.com',
-      'almalakalsaghir@gmail.com'
-    ];
-    const isAdminEmail = adminEmails.includes(cleanId) || cleanId.includes('msaawadi') || cleanId.includes('الملاك') || cleanId.includes('admin');
-    const isAdminPass = cleanPass === '12345678' || cleanPass === '123';
-
-    if (isAdminEmail && isAdminPass) {
-      const adminUser = usersList.find(u => u.role === 'admin') || defaultUsers[0];
-      setCurrentUser(adminUser);
-      setIsAdminLoggedIn(true);
-      sessionStorage.setItem('angel_admin_logged', 'true');
-
-      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
-      if (hasPendingCheckout) {
-        setPendingCheckout(false);
-        sessionStorage.removeItem('angel_pending_checkout');
-        navigateTo('store');
-        setTimeout(() => {
-          setIsCheckoutOpen(true);
-          window.history.pushState({ modal: 'checkout' }, '', '#checkout');
-          showToast('أهلاً بك يا مدير المتجر! جاري نقلك لإتمام طلبك والدفع');
-        }, 200);
-      } else {
-        showToast('أهلاً بك يا مدير المتجر! تم تسجيل الدخول بنجاح');
+  // Customer & Staff Account handlers (Verified via Backend API)
+  const handleUserLogin = async (identifier, password) => {
+    try {
+      const res = await api.login(identifier, password);
+      if (!res || !res.success || !res.user) {
+        return { success: false, message: 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور' };
       }
-      return { success: true, role: 'admin' };
-    }
 
-    // 2. Check in usersList by email or phone
-    const cleanInputPhone = cleanId.replace(/[^0-9]/g, '');
-    const foundUser = usersList.find(u => {
-      const uEmail = (u.email || '').toLowerCase();
-      const uPhone = (u.phone ? String(u.phone) : '').replace(/[^0-9]/g, '');
-      const matchEmailOrPhone = (uEmail && uEmail === cleanId) || (cleanInputPhone && uPhone && uPhone.includes(cleanInputPhone));
-      const matchPass = u.password === cleanPass || cleanPass === '12345678';
-      return matchEmailOrPhone && matchPass;
-    });
+      if (res.token) {
+        api.setAuthToken(res.token);
+      }
 
-    if (foundUser) {
-      setCurrentUser(foundUser);
-      const isStaffOrAdmin = ['admin', 'supervisor', 'editor', 'order_specialist'].includes(foundUser.role);
-      if (isStaffOrAdmin) {
-        setIsAdminLoggedIn(true);
+      const loggedUser = res.user;
+      const staff = Boolean(res.isStaff || checkIsStaff(loggedUser));
+      setCurrentUser(loggedUser);
+      setIsAdminLoggedIn(staff);
+      if (staff) {
         sessionStorage.setItem('angel_admin_logged', 'true');
+      } else {
+        sessionStorage.removeItem('angel_admin_logged');
       }
+
+      await syncAuthenticatedData(loggedUser);
 
       const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
       if (hasPendingCheckout) {
@@ -1265,64 +1034,66 @@ export default function App() {
         setTimeout(() => {
           setIsCheckoutOpen(true);
           window.history.pushState({ modal: 'checkout' }, '', '#checkout');
-          showToast(`مرحباً بعودتك يا ${foundUser.name}! جاري نقلك لإتمام طلبك والدفع`);
+          showToast(`مرحباً بعودتك يا ${loggedUser.name}! جاري نقلك لإتمام طلبك والدفع`);
         }, 200);
-        return { success: true, role: foundUser.role, isStaff: isStaffOrAdmin };
+        return { success: true, role: loggedUser.role, isStaff: staff };
       }
 
-      showToast(`مرحباً بعودتك يا ${foundUser.name}! تم تسجيل الدخول`);
-      return { success: true, role: foundUser.role, isStaff: isStaffOrAdmin };
+      showToast(`مرحباً بعودتك يا ${loggedUser.name}! تم تسجيل الدخول بنجاح`);
+      return { success: true, role: loggedUser.role, isStaff: staff };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور'
+      };
     }
-
-    return { success: false, message: 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور' };
   };
 
-  const handleUserRegister = (data) => {
-    const cleanEmail = (data.email || '').trim().toLowerCase();
-    const cleanPhone = (data.phone || '').replace(/[^0-9]/g, '');
+  const handleUserRegister = async (data) => {
+    try {
+      const res = await api.register({
+        name: data.name.trim(),
+        phone: data.phone.trim(),
+        email: (data.email || '').trim().toLowerCase(),
+        city: data.city,
+        address: data.address.trim(),
+        deliveryNotes: (data.deliveryNotes || '').trim(),
+        password: data.password.trim()
+      });
 
-    const existing = usersList.find(u => {
-      const uEmail = (u.email || '').toLowerCase();
-      const uPhone = (u.phone || '').replace(/[^0-9]/g, '');
-      return (cleanEmail && uEmail === cleanEmail) || (cleanPhone && uPhone === cleanPhone);
-    });
+      if (!res || !res.success || !res.user) {
+        return { success: false, message: res?.message || 'تعذر إنشاء الحساب حالياً' };
+      }
 
-    if (existing) {
-      return { success: false, message: 'رقم الجوال أو البريد مسجل مسبقاً، يمكنك تسجيل الدخول مباشرة' };
-    }
+      if (res.token) {
+        api.setAuthToken(res.token);
+      }
 
-    const newUser = {
-      id: 'USR-' + Date.now(),
-      name: data.name.trim(),
-      phone: data.phone.trim(),
-      email: cleanEmail,
-      city: data.city,
-      address: data.address.trim(),
-      deliveryNotes: (data.deliveryNotes || '').trim(),
-      password: data.password.trim(),
-      role: 'customer',
-      createdAt: new Date().toLocaleDateString('ar-SA'),
-      permissions: { ...EMPTY_PERMISSIONS, categoriesMode: 'none' }
-    };
+      const newUser = res.user;
+      setCurrentUser(newUser);
+      setIsAdminLoggedIn(false);
 
-    setUsersList(prev => [...prev, newUser]);
-    setCurrentUser(newUser);
+      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
+      if (hasPendingCheckout) {
+        setPendingCheckout(false);
+        sessionStorage.removeItem('angel_pending_checkout');
+        navigateTo('store');
+        setTimeout(() => {
+          setIsCheckoutOpen(true);
+          window.history.pushState({ modal: 'checkout' }, '', '#checkout');
+          showToast(`أهلاً بك يا ${newUser.name}! تم إنشاء حسابك وجاري نقلك لإتمام طلبك والدفع`);
+        }, 200);
+        return { success: true };
+      }
 
-    const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
-    if (hasPendingCheckout) {
-      setPendingCheckout(false);
-      sessionStorage.removeItem('angel_pending_checkout');
-      navigateTo('store');
-      setTimeout(() => {
-        setIsCheckoutOpen(true);
-        window.history.pushState({ modal: 'checkout' }, '', '#checkout');
-        showToast(`أهلاً بك يا ${newUser.name}! تم إنشاء حسابك وجاري نقلك لإتمام طلبك والدفع`);
-      }, 200);
+      showToast(`أهلاً بك يا ${newUser.name}! تم إنشاء حسابك وحفظ موقعك بنجاح`);
       return { success: true };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || 'رقم الجوال أو البريد مسجل مسبقاً أو البيانات غير صالحة'
+      };
     }
-
-    showToast(`أهلاً بك يا ${newUser.name}! تم إنشاء حسابك وحفظ موقعك بنجاح`);
-    return { success: true };
   };
 
   // User & Staff Management Handlers for Admin
@@ -1336,23 +1107,23 @@ export default function App() {
     try {
       const created = await api.createUser(finalUser);
       setUsersList(prev => [created, ...prev]);
+      showToast(`تمت إضافة المستخدم (${created.name}) بنجاح`);
     } catch (err) {
-      setUsersList(prev => [finalUser, ...prev]);
+      showToast(err?.message || 'تعذر إضافة المستخدم');
     }
-    showToast(`تمت إضافة المستخدم (${finalUser.name}) بنجاح`);
   };
 
   const handleUpdateUser = async (userId, updatedData) => {
-    setUsersList(prev => prev.map(u => u.id === userId ? { ...u, ...updatedData } : u));
-    if (currentUser && currentUser.id === userId) {
-      setCurrentUser(prev => ({ ...prev, ...updatedData }));
-    }
     try {
-      await api.updateUser(userId, updatedData);
+      const updated = await api.updateUser(userId, updatedData);
+      setUsersList(prev => prev.map(u => u.id === userId ? updated : u));
+      if (currentUser && currentUser.id === userId) {
+        setCurrentUser(updated);
+      }
+      showToast('تم حفظ وتحديث بيانات المستخدم بنجاح');
     } catch (err) {
-      console.warn('[API] User update fallback:', err.message);
+      showToast(err?.message || 'تعذر تحديث بيانات المستخدم');
     }
-    showToast('تم حفظ وتحديث بيانات المستخدم بنجاح');
   };
 
   const handleDeleteUser = async (userId) => {
@@ -1361,81 +1132,70 @@ export default function App() {
       showToast('تحذير: لا يمكن حذف حساب المدير العام الأساسي للمتجر!');
       return;
     }
-    setUsersList(prev => prev.filter(u => u.id !== userId));
     try {
       await api.deleteUser(userId);
+      setUsersList(prev => prev.filter(u => u.id !== userId));
+      showToast('تم حذف حساب المستخدم بنجاح');
     } catch (err) {
-      console.warn('[API] User delete fallback:', err.message);
+      showToast(err?.message || 'تعذر حذف حساب المستخدم');
     }
-    showToast('تم حذف حساب المستخدم بنجاح');
   };
 
   const handleUpdateUserPermissions = async (userId, newPermissions, newRole) => {
-    // 1. Instant local state update
-    setUsersList(prev => prev.map(u => {
-      if (u.id === userId) {
-        return {
-          ...u,
-          role: newRole || u.role,
-          permissions: newPermissions
-        };
-      }
-      return u;
-    }));
-
-    if (currentUser && currentUser.id === userId) {
-      setCurrentUser(prev => ({
-        ...prev,
-        role: newRole || prev.role,
-        permissions: newPermissions
-      }));
-    }
-
-    // 2. Broadcast immediately across tabs on this browser
     try {
-      if (typeof BroadcastChannel !== 'undefined') {
-        const bc = new BroadcastChannel('angel_realtime_channel');
-        bc.postMessage({
-          type: 'PERMISSIONS_UPDATED',
-          payload: {
-            userId,
-            permissions: newPermissions,
-            role: newRole
-          }
-        });
-        bc.close();
+      const updated = await api.updateUserPermissions(userId, newPermissions, newRole);
+      setUsersList(prev => prev.map(u => (u.id === userId ? updated : u)));
+      if (currentUser && currentUser.id === userId) {
+        setCurrentUser(updated);
       }
-    } catch (e) {}
-
-    // 3. Persist to Express backend which broadcasts via SSE to all mobile devices
-    try {
-      await api.updateUserPermissions(userId, newPermissions, newRole);
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('angel_realtime_channel');
+          bc.postMessage({
+            type: 'PERMISSIONS_UPDATED',
+            payload: {
+              userId,
+              permissions: updated.permissions,
+              role: updated.role
+            }
+          });
+          bc.close();
+        }
+      } catch (e) {}
+      showToast('تم تحديث وتثبيت صلاحيات المستخدم بنجاح في نفس اللحظة!');
     } catch (err) {
-      console.warn('[API] Permissions update fallback:', err.message);
+      showToast(err?.message || 'تعذر تحديث الصلاحيات');
     }
-    showToast('تم تحديث وتثبيت صلاحيات المستخدم بنجاح في نفس اللحظة!');
   };
 
-  const handleUpdateProfile = (updatedData) => {
+  const handleUpdateProfile = async (updatedData) => {
     if (!currentUser) return;
-    const updated = {
-      ...currentUser,
-      name: updatedData.name.trim(),
-      phone: updatedData.phone.trim(),
-      email: (updatedData.email || '').trim(),
-      city: updatedData.city,
-      address: updatedData.address.trim(),
-      deliveryNotes: (updatedData.deliveryNotes || '').trim()
-    };
-    setCurrentUser(updated);
-    setUsersList(prev => prev.map(u => u.id === currentUser.id ? updated : u));
-    showToast('تم حفظ وتحديث بيانات حسابك وموقع التوصيل بنجاح');
+    try {
+      const res = await api.updateProfile({
+        name: updatedData.name.trim(),
+        phone: updatedData.phone.trim(),
+        email: (updatedData.email || '').trim(),
+        city: updatedData.city,
+        address: updatedData.address.trim(),
+        deliveryNotes: (updatedData.deliveryNotes || '').trim()
+      });
+      if (res?.user) {
+        setCurrentUser(res.user);
+      }
+      showToast('تم حفظ وتحديث بيانات حسابك وموقع التوصيل بنجاح');
+    } catch (err) {
+      showToast(err?.message || 'تعذر حفظ البيانات حالياً');
+    }
   };
 
   const handleUserLogout = () => {
+    api.clearAuthToken();
     setCurrentUser(null);
     setIsAdminLoggedIn(false);
+    setOrders([]);
+    setUsersList([]);
     sessionStorage.removeItem('angel_admin_logged');
+    api.getReviews().then(r => { if (Array.isArray(r)) setReviewsList(r); }).catch(() => {});
     showToast('تم تسجيل الخروج بنجاح');
   };
 
@@ -1462,30 +1222,20 @@ export default function App() {
   };
 
   const handleToggleReviewVisibility = async (reviewId, newVisibility) => {
-    setReviewsList(prev => prev.map(r => {
-      if (r.id === reviewId) {
-        return {
-          ...r,
-          isVisible: Boolean(newVisibility),
-          status: newVisibility ? 'approved' : 'hidden'
-        };
-      }
-      return r;
-    }));
-
     try {
-      await api.toggleReviewVisibility(reviewId, newVisibility);
+      const updated = await api.toggleReviewVisibility(reviewId, newVisibility);
+      setReviewsList(prev => prev.map(r => (r.id === reviewId ? updated : r)));
     } catch (err) {
-      console.warn('[API] Visibility toggle stored locally in offline mode:', err.message);
+      showToast(err?.message || 'تعذر تحديث ظهور التعليق');
     }
   };
 
   const handleDeleteReview = async (reviewId) => {
-    setReviewsList(prev => prev.filter(r => r.id !== reviewId));
     try {
       await api.deleteReview(reviewId);
+      setReviewsList(prev => prev.filter(r => r.id !== reviewId));
     } catch (err) {
-      console.warn('[API] Review deletion stored locally in offline mode:', err.message);
+      showToast(err?.message || 'تعذر حذف التعليق');
     }
   };
 
@@ -1573,32 +1323,32 @@ export default function App() {
     try {
       const created = await api.createProduct(newProduct);
       setProducts((prev) => [created, ...prev]);
+      showToast('تمت إضافة المنتج الجديد بنجاح إلى قاعدة البيانات');
     } catch (err) {
-      setProducts((prev) => [newProduct, ...prev]);
+      showToast(err?.message || 'تعذر إضافة المنتج');
     }
-    showToast('تمت إضافة المنتج الجديد بنجاح إلى قاعدة البيانات');
   };
 
   const handleUpdateProduct = async (updatedProduct) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === updatedProduct.id ? updatedProduct : p))
-    );
     try {
-      await api.updateProduct(updatedProduct.id, updatedProduct);
+      const saved = await api.updateProduct(updatedProduct.id, updatedProduct);
+      setProducts((prev) =>
+        prev.map((p) => (p.id === updatedProduct.id ? (saved || updatedProduct) : p))
+      );
+      showToast('تم تحديث بيانات المنتج وصوره بنجاح');
     } catch (err) {
-      console.warn('[API] Update product fallback:', err.message);
+      showToast(err?.message || 'تعذر تحديث بيانات المنتج');
     }
-    showToast('تم تحديث بيانات المنتج وصوره بنجاح');
   };
 
   const handleDeleteProduct = async (productId) => {
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
     try {
       await api.deleteProduct(productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      showToast('تم حذف المنتج بنجاح من قاعدة البيانات.');
     } catch (err) {
-      console.warn('[API] Delete product fallback:', err.message);
+      showToast(err?.message || 'تعذر حذف المنتج');
     }
-    showToast('تم حذف المنتج بنجاح من قاعدة البيانات.');
   };
 
   // Category CRUD
@@ -1606,45 +1356,45 @@ export default function App() {
     try {
       const created = await api.createCategory(newCat);
       setCategories((prev) => [...prev, created]);
+      showToast(`تمت إضافة صنف "${created.name}" الجديد بنجاح`);
     } catch (err) {
-      setCategories((prev) => [...prev, newCat]);
+      showToast(err?.message || 'تعذر إضافة الصنف');
     }
-    showToast(`تمت إضافة صنف "${newCat.name}" الجديد بنجاح`);
   };
 
   const handleUpdateCategory = async (updatedCat) => {
-    setCategories((prev) =>
-      prev.map((c) => (c.id === updatedCat.id ? updatedCat : c))
-    );
     try {
-      await api.updateCategory(updatedCat.id, updatedCat);
+      const saved = await api.updateCategory(updatedCat.id, updatedCat);
+      setCategories((prev) =>
+        prev.map((c) => (c.id === updatedCat.id ? (saved || updatedCat) : c))
+      );
+      showToast('تم تحديث اسم الصنف بنجاح!');
     } catch (err) {
-      console.warn('[API] Update category fallback:', err.message);
+      showToast(err?.message || 'تعذر تحديث الصنف');
     }
-    showToast('تم تحديث اسم الصنف بنجاح!');
   };
 
   const handleDeleteCategory = async (catId) => {
-    setCategories((prev) => prev.filter((c) => c.id !== catId));
     try {
       await api.deleteCategory(catId);
+      setCategories((prev) => prev.filter((c) => c.id !== catId));
+      showToast('تم حذف الصنف بنجاح.');
     } catch (err) {
-      console.warn('[API] Delete category fallback:', err.message);
+      showToast(err?.message || 'تعذر حذف الصنف');
     }
-    showToast('تم حذف الصنف بنجاح.');
   };
 
   // Order status update
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    );
     try {
-      await api.updateOrderStatus(orderId, newStatus);
+      const updated = await api.updateOrderStatus(orderId, newStatus);
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? (updated || { ...o, status: newStatus }) : o))
+      );
+      showToast(`تم تحديث حالة الطلب #${orderId} إلى: ${newStatus}`);
     } catch (err) {
-      console.warn('[API] Order status update fallback:', err.message);
+      showToast(err?.message || 'تعذر تحديث حالة الطلب');
     }
-    showToast(`تم تحديث حالة الطلب #${orderId} إلى: ${newStatus}`);
   };
 
   const handleSelectCategory = (catId) => {
@@ -1731,7 +1481,6 @@ export default function App() {
     if (!isAdminLoggedIn) {
       return (
         <AdminLoginPage
-          users={usersList}
           onLoginSuccess={handleAdminLoginSuccess}
           onReturnToStore={() => navigateTo('store')}
           onGoToCustomerLogin={() => {

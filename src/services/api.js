@@ -5,19 +5,50 @@
  */
 
 const API_BASE = '/api';
+const AUTH_TOKEN_KEY = 'angel_auth_token';
+
+export function getAuthToken() {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {}
+}
+
+export function clearAuthToken() {
+  try {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {}
+}
 
 /**
- * Generic Fetch Helper with Timeout & Error Handling
+ * Generic Fetch Helper with Timeout, Auth Header & Error Handling
  */
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
+  const token = getAuthToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    ...(options.headers || {})
+  };
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const config = {
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      ...(options.headers || {})
-    },
-    ...options
+    ...options,
+    headers
   };
 
   if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
@@ -197,6 +228,10 @@ export const api = {
   },
 
   // ---------------- Authentication ----------------
+  getAuthToken,
+  setAuthToken,
+  clearAuthToken,
+
   async login(identifier, password) {
     return request('/auth/login', {
       method: 'POST',
@@ -208,6 +243,17 @@ export const api = {
     return request('/auth/register', {
       method: 'POST',
       body: userData
+    });
+  },
+
+  async getMe() {
+    return request('/auth/me');
+  },
+
+  async updateProfile(profileData) {
+    return request('/auth/profile', {
+      method: 'PUT',
+      body: profileData
     });
   },
 

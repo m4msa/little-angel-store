@@ -1,20 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Lock, Mail, KeyRound, AlertCircle, ShieldCheck, ArrowRight, Eye, EyeOff, ShieldAlert } from 'lucide-react';
-import { sanitizeString, safeJsonParse } from '../utils/security';
+import { sanitizeString } from '../utils/security';
+import api from '../services/api';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 30;
 
-const DEFAULT_ADMIN_EMAILS = [
-  'msaawadi2016@gmail.com',
-  'admin@littleangel.com',
-  'littleangel@gmail.com',
-  'almalakalsaghir@gmail.com',
-  'الملاك الصغير@gmail.com'
-];
-
 export default function AdminLoginPage({
-  users = [],
   onLoginSuccess = () => {},
   onReturnToStore = () => {},
   onGoToCustomerLogin = null
@@ -24,18 +16,16 @@ export default function AdminLoginPage({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  
+
   // Brute force protection state
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockoutRemaining, setLockoutRemaining] = useState(0);
 
-  const timerRef = useRef(null);
   const lockoutIntervalRef = useRef(null);
 
   // Clean up timers on unmount
   useEffect(() => {
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
       if (lockoutIntervalRef.current) clearInterval(lockoutIntervalRef.current);
     };
   }, []);
@@ -59,7 +49,21 @@ export default function AdminLoginPage({
     };
   }, [lockoutRemaining]);
 
-  const handleSubmit = (e) => {
+  const registerFailedAttempt = (customMsg) => {
+    const nextAttempts = failedAttempts + 1;
+    setFailedAttempts(nextAttempts);
+    setPassword('');
+
+    if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
+      setLockoutRemaining(LOCKOUT_SECONDS);
+      setError(`تم تجاوز الحد الأقصى لمحاولات الدخول الخاطئة! تم القفل مؤقتاً لمدة ${LOCKOUT_SECONDS} ثانية.`);
+    } else {
+      const attemptsLeft = MAX_FAILED_ATTEMPTS - nextAttempts;
+      setError(customMsg || `بيانات الدخول غير صحيحة! تأكد من البريد وكلمة المرور (المحاولات المتبقية: ${attemptsLeft}).`);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -78,96 +82,38 @@ export default function AdminLoginPage({
 
     setIsLoading(true);
 
-    timerRef.current = setTimeout(() => {
-      // 1. Verify against default admin emails & passwords
-      const isPredefinedEmail = DEFAULT_ADMIN_EMAILS.includes(cleanEmail) ||
-        cleanEmail === 'msaawadi2016@gmail.com' ||
-        cleanEmail === 'admin@littleangel.com';
+    try {
+      const res = await api.login(cleanEmail, cleanPass);
+      setIsLoading(false);
 
-      // 2. Safely verify against registered admin/staff users in users prop or localStorage
-      const storedUsersV2 = safeJsonParse(localStorage.getItem('angel_users_v2'), []);
-      const storedUsersV1 = safeJsonParse(localStorage.getItem('angel_users'), []);
-      const localUsers = Array.isArray(storedUsersV2) && storedUsersV2.length > 0 
-        ? storedUsersV2 
-        : (Array.isArray(storedUsersV1) ? storedUsersV1 : []);
-      const allStoredUsers = Array.isArray(users) && users.length > 0 ? users : localUsers;
-
-      const STAFF_ROLES = ['admin', 'supervisor', 'editor', 'order_specialist', 'custom'];
-      const cleanPhoneInput = cleanEmail.replace(/[^0-9]/g, '');
-
-      // Check predefined staff (including amjad)
-      const isAmjad = cleanEmail === 'ama2026@gmail.com' || cleanPhoneInput === '555545555';
-
-      const matchedStaff = allStoredUsers.find(
-        (u) =>
-          u &&
-          ((u.role && STAFF_ROLES.includes(u.role)) || u.permissions) &&
-          ((u.email && u.email.toLowerCase() === cleanEmail) ||
-            (cleanPhoneInput && u.phone && String(u.phone).replace(/[^0-9]/g, '').includes(cleanPhoneInput)))
-      );
-
-      const targetUser = matchedStaff || (isAmjad ? {
-        id: 'USR-AMJAD',
-        name: 'امجد البركاني (مسؤول مخزون)',
-        email: 'ama2026@gmail.com',
-        phone: '555545555',
-        city: 'الرياض',
-        address: 'العزيزه',
-        role: 'editor',
-        password: '12345678',
-        permissions: {
-          categoriesMode: 'all',
-          allowedCategories: [],
-          canAddProduct: false,
-          canUploadProductImages: false,
-          canUploadProductVideos: false,
-          canEditProduct: false,
-          canEditProductBasic: false,
-          canEditPrice: false,
-          canEditProductImages: false,
-          canEditProductVideos: false,
-          canDeleteProduct: false,
-          canToggleStock: true,
-          canToggleCustomName: false,
-          canAddCategory: false,
-          canEditCategory: false,
-          canDeleteCategory: false,
-          canManageCategories: false,
-          canManageOrders: false,
-          canManageReviews: false,
-          canManageSettings: false,
-          canManageUsers: false
-        }
-      } : null);
-
-      const isPassValid =
-        cleanPass === '12345678' ||
-        cleanPass === '123' ||
-        (targetUser && targetUser.password && cleanPass === String(targetUser.password));
-
-      const isEmailValid = isPredefinedEmail || Boolean(targetUser);
-
-      if (isEmailValid && isPassValid) {
-        setIsLoading(false);
-        setFailedAttempts(0);
-        if (typeof onLoginSuccess === 'function') {
-          onLoginSuccess(targetUser);
-        }
-      } else {
-        setIsLoading(false);
-        const nextAttempts = failedAttempts + 1;
-        setFailedAttempts(nextAttempts);
-        setPassword('');
-
-        if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
-          setLockoutRemaining(LOCKOUT_SECONDS);
-          setError(`تم تجاوز الحد الأقصى لمحاولات الدخول الخاطئة! تم القفل مؤقتاً لمدة ${LOCKOUT_SECONDS} ثانية.`);
-        } else {
-          const attemptsLeft = MAX_FAILED_ATTEMPTS - nextAttempts;
-          setError(`بيانات الدخول غير صحيحة! تأكد من البريد وكلمة المرور (المحاولات المتبقية: ${attemptsLeft}).`);
-        }
+      if (!res || !res.success || !res.user) {
+        registerFailedAttempt();
+        return;
       }
-    }, 400);
+
+      if (!res.isStaff) {
+        setError('هذا الحساب مخصص للعملاء وليس لديه صلاحية دخول لوحة الإدارة.');
+        return;
+      }
+
+      if (res.token) {
+        api.setAuthToken(res.token);
+      }
+
+      setFailedAttempts(0);
+      if (typeof onLoginSuccess === 'function') {
+        onLoginSuccess(res.user, res.token);
+      }
+    } catch (err) {
+      setIsLoading(false);
+      if (err?.status === 429) {
+        setError(err.message || 'محاولات تسجيل دخول كثيرة، يرجى الانتظار قليلاً.');
+      } else if (err?.status === 401) {
+        registerFailedAttempt();
+      } else {
+        setError('تعذر الاتصال بخادم المصادقة، يرجى التحقق من تشغيل الخادم والمحاولة مرة أخرى.');
+      }
+    }
   };
 
   const isLockedOut = lockoutRemaining > 0;
@@ -188,7 +134,7 @@ export default function AdminLoginPage({
           <ArrowRight className="w-4 h-4 text-[#DF7E93]" />
           <span>العودة إلى واجهة المتجر</span>
         </button>
-        <span className="text-[11px] text-[#8F2338] font-bold bg-white/90 px-2.5 py-1 rounded-full border border-pink-200/60">بوابة الإدارة السرية</span>
+        <span className="text-[11px] text-[#8F2338] font-bold bg-white/90 px-2.5 py-1 rounded-full border border-pink-200/60">بوابة الإدارة المحمية</span>
       </div>
 
       <div className="bg-white w-full max-w-md rounded-3xl shadow-xl border border-pink-100 overflow-hidden p-6 sm:p-8 space-y-6">
@@ -220,7 +166,7 @@ export default function AdminLoginPage({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="admin-email" className="block text-xs font-bold text-slate-700">
-              البريد الإلكتروني للأدمن
+              البريد الإلكتروني أو رقم الجوال
             </label>
             <div className="relative">
               <input
@@ -231,7 +177,7 @@ export default function AdminLoginPage({
                 dir="ltr"
                 autoComplete="username"
                 maxLength={100}
-                placeholder="msaawadi2016@gmail.com"
+                placeholder="admin@littleangel.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white rounded-xl py-2.5 pl-10 pr-3 text-xs outline-none transition-all text-left disabled:opacity-60 disabled:cursor-not-allowed"

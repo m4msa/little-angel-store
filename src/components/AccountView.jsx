@@ -101,7 +101,7 @@ export default function AccountView({
   }, [currentUser]);
 
   // Handle Login Submit
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginError('');
 
@@ -116,7 +116,7 @@ export default function AccountView({
     setIsSubmitting(true);
 
     try {
-      const result = onLogin(cleanId, cleanPass);
+      const result = await onLogin(cleanId, cleanPass);
       setIsSubmitting(false);
 
       if (result && !result.success) {
@@ -124,12 +124,12 @@ export default function AccountView({
       }
     } catch (err) {
       setIsSubmitting(false);
-      setLoginError('حدث خطأ غير متوقع أثناء تسجيل الدخول. يرجى المحاولة لاحقاً.');
+      setLoginError(err?.message || 'حدث خطأ غير متوقع أثناء تسجيل الدخول. يرجى المحاولة لاحقاً.');
     }
   };
 
   // Handle Register Submit
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setRegisterError('');
 
@@ -180,7 +180,7 @@ export default function AccountView({
         password: cleanPass
       };
 
-      const result = onRegister(payload);
+      const result = await onRegister(payload);
       setIsSubmitting(false);
 
       if (result && !result.success) {
@@ -188,7 +188,7 @@ export default function AccountView({
       }
     } catch (err) {
       setIsSubmitting(false);
-      setRegisterError('حدث خطأ غير متوقع أثناء التسجيل. يرجى المحاولة لاحقاً.');
+      setRegisterError(err?.message || 'حدث خطأ غير متوقع أثناء التسجيل. يرجى المحاولة لاحقاً.');
     }
   };
 
@@ -376,7 +376,7 @@ export default function AccountView({
                     required
                     maxLength={100}
                     autoComplete="username"
-                    placeholder="مثال: 0551234567 أو sarah@gmail.com"
+                    placeholder="مثال: 0551234567 أو name@example.com"
                     value={loginIdentifier}
                     onChange={(e) => setLoginIdentifier(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-3 pl-10 pr-4 text-xs font-bold outline-none transition-all text-right"
@@ -429,7 +429,6 @@ export default function AccountView({
                 <span>{isSubmitting ? 'جاري التحقق...' : 'تسجيل الدخول إلى حسابي'}</span>
                 <ChevronLeft className="w-4 h-4" />
               </button>
-
             </form>
           )}
 

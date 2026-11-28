@@ -38,7 +38,7 @@ export default function UserEditModal({
         phone: user.phone || '',
         city: user.city || 'الرياض',
         address: user.address || '',
-        password: user.password || '',
+        password: '',
         role: user.role || 'customer'
       });
       setErrorMsg('');
@@ -96,10 +96,15 @@ export default function UserEditModal({
       phone: cleanPhone,
       city: form.city || 'الرياض',
       address: cleanAddress,
-      password: cleanPassword || user?.password || '12345678',
       role: form.role,
       createdAt: user?.createdAt || new Date().toLocaleDateString('ar-SA')
     };
+
+    if (cleanPassword) {
+      payload.password = cleanPassword;
+    } else {
+      delete payload.password;
+    }
 
     onSave(payload);
     onClose();

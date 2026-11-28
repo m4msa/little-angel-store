@@ -1,6 +1,10 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { rateLimit } from 'express-rate-limit';
 import {
   loadDb,
@@ -21,6 +25,11 @@ import {
   getUsers,
   getUserById,
   findUserByIdentifier,
+  findAuthUserByIdentifier,
+  verifyPassword,
+  upgradeUserPasswordHash,
+  sanitizeUser,
+  normalizePhoneDigits,
   addUser,
   updateUser,
   deleteUser,
@@ -33,9 +42,133 @@ import {
   updateReviewStatus,
   deleteReview
 } from './db.js';
+import {
+  ROLE_PRESETS,
+  EMPTY_PERMISSIONS,
+  getEffectivePermissions,
+  hasCategoryPermission,
+  canAccessProductsTab,
+  canAccessCategoriesTab,
+  canAccessOrdersTab,
+  canAccessReviewsTab,
+  canAccessUsersTab,
+  canAccessSettingsTab
+} from '../src/utils/permissionRules.js';
+import {
+  calculateOrderSummary,
+  validateCoupon
+} from '../src/utils/orderCalculations.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SECRET_FILE = path.join(__dirname, 'data', '.session_secret');
+
+function loadOrCreateSessionSecret() {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32) {
+    return process.env.SESSION_SECRET;
+  }
+  try {
+    if (fs.existsSync(SECRET_FILE)) {
+      const existing = fs.readFileSync(SECRET_FILE, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(48).toString('hex');
+    fs.mkdirSync(path.dirname(SECRET_FILE), { recursive: true });
+    fs.writeFileSync(SECRET_FILE, generated, { encoding: 'utf8', mode: 0o600 });
+    return generated;
+  } catch (err) {
+    console.warn('[Auth] Could not persist session secret, using ephemeral secret:', err.message);
+    return crypto.randomBytes(48).toString('hex');
+  }
+}
+
+const SESSION_SECRET = loadOrCreateSessionSecret();
+const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function base64UrlEncode(input) {
+  return Buffer.from(input).toString('base64url');
+}
+
+function base64UrlDecode(input) {
+  return Buffer.from(input, 'base64url').toString('utf8');
+}
+
+function signAuthToken(user) {
+  const payload = {
+    userId: user.id,
+    role: user.role,
+    exp: Date.now() + TOKEN_TTL_MS
+  };
+  const encodedPayload = base64UrlEncode(JSON.stringify(payload));
+  const sig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(encodedPayload)
+    .digest('base64url');
+  return `${encodedPayload}.${sig}`;
+}
+
+function verifyAuthToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, sig] = parts;
+
+  try {
+    const expectedSig = crypto
+      .createHmac('sha256', SESSION_SECRET)
+      .update(encodedPayload)
+      .digest('base64url');
+
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expectedSig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return null;
+    }
+
+    const payload = JSON.parse(base64UrlDecode(encodedPayload));
+    if (!payload || !payload.userId || typeof payload.exp !== 'number' || payload.exp < Date.now()) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function isStaffUser(user) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (['supervisor', 'editor', 'order_specialist'].includes(user.role)) return true;
+  return (
+    canAccessProductsTab(user) ||
+    canAccessCategoriesTab(user) ||
+    canAccessOrdersTab(user) ||
+    canAccessReviewsTab(user) ||
+    canAccessUsersTab(user) ||
+    canAccessSettingsTab(user)
+  );
+}
+
+function cleanText(val, maxLen = 500) {
+  if (val === null || val === undefined) return '';
+  return String(val)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeReviewPublic(review) {
+  if (!review) return null;
+  const { customerEmail, customerPhone, ...safe } = review;
+  return safe;
+}
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 // ── Security Headers (Helmet) ──────────────────────────────────────────────
 app.use(helmet({
@@ -44,14 +177,38 @@ app.use(helmet({
 }));
 
 // ── CORS ───────────────────────────────────────────────────────────────────
+const extraOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map(o => o.trim())
+  .filter(Boolean);
+
+function isOriginAllowed(origin) {
+  if (!origin) return true; // Same-origin proxy / non-browser requests
+  if (extraOrigins.includes(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') return true;
+    if (host.endsWith('.trycloudflare.com')) return true;
+    if (host === 'almalak-alsaghir.com' || host.endsWith('.almalak-alsaghir.com')) return true;
+    // Allow private LAN IPs for local mobile testing
+    if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 app.use(cors({
-  origin: '*',
+  origin: (origin, callback) => {
+    if (isOriginAllowed(origin)) return callback(null, true);
+    return callback(new Error('Not allowed by CORS'));
+  },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
 // ── Rate Limiting ──────────────────────────────────────────────────────────
-// General API: 300 requests per minute per IP
 const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 300,
@@ -60,17 +217,28 @@ const generalLimiter = rateLimit({
   message: { error: 'طلبات كثيرة جداً، يرجى المحاولة بعد قليل.' }
 });
 
-// Auth endpoints: stricter — 10 attempts per 15 minutes
+// Auth endpoints: stricter brute-force protection
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 15,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'محاولات تسجيل دخول كثيرة، يرجى الانتظار 15 دقيقة.' }
 });
 
+// Public mutations (orders / reviews)
+const publicWriteLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'تم تجاوز الحد المسموح للطلبات، يرجى المحاولة بعد قليل.' }
+});
+
 app.use('/api', generalLimiter);
-app.use('/api/auth', authLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
 
 // ── Body Parsing ───────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }));
@@ -84,16 +252,56 @@ app.use((req, res, next) => {
   next();
 });
 
+// ── Authentication & RBAC Middleware ───────────────────────────────────────
+app.use('/api', (req, res, next) => {
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const token = bearerToken || (typeof req.query?.token === 'string' ? req.query.token : '');
+
+  if (token) {
+    const decoded = verifyAuthToken(token);
+    if (decoded) {
+      const liveUser = getUserById(decoded.userId);
+      if (liveUser) {
+        req.user = liveUser;
+      }
+    }
+  }
+  next();
+});
+
+function requireAuth(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'يرجى تسجيل الدخول أولاً للمتابعة' });
+  }
+  next();
+}
+
+function requireStaff(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'غير مصرح — يرجى تسجيل الدخول' });
+  }
+  if (!isStaffUser(req.user)) {
+    return res.status(403).json({ error: 'ليس لديك صلاحية للوصول إلى هذا المورد' });
+  }
+  next();
+}
+
 // ---------------- HEALTH & OVERVIEW ----------------
 const sseClients = new Set();
 
 app.get('/api/realtime-stream', (req, res) => {
-  res.writeHead(200, {
+  const origin = req.headers.origin;
+  const headers = {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',
-    'Connection': 'keep-alive',
-    'Access-Control-Allow-Origin': '*'
-  });
+    'Connection': 'keep-alive'
+  };
+  if (origin && isOriginAllowed(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+
+  res.writeHead(200, headers);
 
   const client = { id: Date.now() + Math.random(), res };
   sseClients.add(client);
@@ -110,7 +318,7 @@ function broadcastRealtimeEvent(type, payload = {}) {
   for (const client of sseClients) {
     try {
       client.res.write(msg);
-    } catch (e) {
+    } catch {
       sseClients.delete(client);
     }
   }
@@ -122,23 +330,16 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     storeName: db.settings?.storeName || 'الملاك الصغير',
     timestamp: new Date().toISOString(),
-    version: '1.0.0',
-    counts: {
-      products: db.products.length,
-      categories: db.categories.length,
-      orders: db.orders.length,
-      users: db.users.length,
-      reviews: (db.reviews || []).length
-    }
+    version: '1.0.0'
   });
 });
 
-app.get('/api/overview', (req, res) => {
+app.get('/api/overview', requireStaff, (req, res) => {
   const db = loadDb();
   const orders = db.orders || [];
   const reviews = db.reviews || [];
   const totalSales = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-  const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'processing').length;
+  const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'processing' || o.status === 'قيد التجهيز').length;
   const pendingReviews = reviews.filter(r => r.status === 'pending' || !r.isVisible).length;
 
   res.json({
@@ -149,8 +350,7 @@ app.get('/api/overview', (req, res) => {
     categoriesCount: db.categories.filter(c => c && c.id !== 'all').length,
     usersCount: db.users.length,
     reviewsCount: reviews.length,
-    pendingReviewsCount: pendingReviews,
-    storeSettings: db.settings
+    pendingReviewsCount: pendingReviews
   });
 });
 
@@ -161,57 +361,143 @@ app.get('/api/products', (req, res) => {
     const products = getProducts({ category, search, inStock });
     res.json(products);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch products', details: err.message });
+    console.error('[API] GET /products error:', err);
+    res.status(500).json({ error: 'تعذر جلب المنتجات حالياً' });
   }
 });
 
 app.get('/api/products/:id', (req, res) => {
   const product = getProductById(req.params.id);
-  if (!product) return res.status(404).json({ error: 'Product not found' });
+  if (!product) return res.status(404).json({ error: 'المنتج غير موجود' });
   res.json(product);
 });
 
-app.post('/api/products', (req, res) => {
+app.post('/api/products', requireAuth, (req, res) => {
   try {
+    const perms = getEffectivePermissions(req.user);
+    if (req.user.role !== 'admin' && !perms.canAddProduct) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية إضافة منتجات' });
+    }
     const { name, price, category } = req.body;
     if (!name || price === undefined) {
       return res.status(400).json({ error: 'اسم المنتج والسعر مطلوبان' });
     }
-    const newProduct = addProduct(req.body);
+    if (req.user.role !== 'admin' && category && !hasCategoryPermission(req.user, category)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية الإضافة في هذا القسم' });
+    }
+    const safeBody = {
+      ...req.body,
+      name: cleanText(name, 200),
+      description: cleanText(req.body.description, 3000),
+      price: Math.max(0, Number(price) || 0)
+    };
+    const newProduct = addProduct(safeBody);
     res.status(201).json(newProduct);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create product', details: err.message });
+    console.error('[API] POST /products error:', err);
+    res.status(500).json({ error: 'تعذر إنشاء المنتج' });
   }
 });
 
-app.put('/api/products/:id', (req, res) => {
+app.put('/api/products/:id', requireAuth, (req, res) => {
   try {
+    const existing = getProductById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'المنتج غير موجود' });
+
+    if (req.user.role !== 'admin') {
+      if (!canAccessProductsTab(req.user)) {
+        return res.status(403).json({ error: 'ليس لديك صلاحية تعديل المنتجات' });
+      }
+      if (!hasCategoryPermission(req.user, existing.category)) {
+        return res.status(403).json({ error: 'ليس لديك صلاحية تعديل هذا القسم' });
+      }
+      const perms = getEffectivePermissions(req.user);
+      const filteredUpdates = {};
+      if (perms.canEditProduct || perms.canEditProductBasic) {
+        if (req.body.name !== undefined) filteredUpdates.name = cleanText(req.body.name, 200);
+        if (req.body.description !== undefined) filteredUpdates.description = cleanText(req.body.description, 3000);
+        if (req.body.category !== undefined && hasCategoryPermission(req.user, req.body.category)) {
+          filteredUpdates.category = req.body.category;
+        }
+        if (req.body.tags !== undefined) filteredUpdates.tags = req.body.tags;
+        if (req.body.badge !== undefined) filteredUpdates.badge = req.body.badge;
+        if (req.body.piecesCount !== undefined) filteredUpdates.piecesCount = req.body.piecesCount;
+        if (req.body.materials !== undefined) filteredUpdates.materials = req.body.materials;
+        if (req.body.featured !== undefined) filteredUpdates.featured = req.body.featured;
+      }
+      if (perms.canEditProduct || perms.canEditPrice) {
+        if (req.body.price !== undefined) filteredUpdates.price = Math.max(0, Number(req.body.price) || 0);
+        if (req.body.originalPrice !== undefined) filteredUpdates.originalPrice = req.body.originalPrice;
+        if (req.body.currency !== undefined) filteredUpdates.currency = req.body.currency;
+      }
+      if (perms.canEditProduct || perms.canEditProductImages) {
+        if (req.body.image !== undefined) filteredUpdates.image = req.body.image;
+        if (req.body.images !== undefined) filteredUpdates.images = req.body.images;
+      }
+      if (perms.canEditProduct || perms.canEditProductVideos) {
+        if (req.body.video !== undefined) filteredUpdates.video = req.body.video;
+      }
+      if (perms.canEditProduct || perms.canToggleStock) {
+        if (req.body.inStock !== undefined) filteredUpdates.inStock = Boolean(req.body.inStock);
+      }
+      if (perms.canEditProduct || perms.canToggleCustomName) {
+        if (req.body.hasCustomName !== undefined) filteredUpdates.hasCustomName = Boolean(req.body.hasCustomName);
+        if (req.body.customNamePrice !== undefined) filteredUpdates.customNamePrice = req.body.customNamePrice;
+      }
+      if (perms.canEditProduct || perms.canEditProductColors) {
+        if (req.body.availableColors !== undefined) filteredUpdates.availableColors = req.body.availableColors;
+      }
+      if (perms.canEditProduct || perms.canEditProductSizes) {
+        if (req.body.availableSizes !== undefined) filteredUpdates.availableSizes = req.body.availableSizes;
+      }
+
+      if (Object.keys(filteredUpdates).length === 0) {
+        return res.status(403).json({ error: 'ليس لديك صلاحية تعديل هذه الحقول' });
+      }
+      const updated = updateProduct(req.params.id, filteredUpdates);
+      return res.json(updated);
+    }
+
     const updated = updateProduct(req.params.id, req.body);
-    if (!updated) return res.status(404).json({ error: 'Product not found' });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update product', details: err.message });
+    console.error('[API] PUT /products error:', err);
+    res.status(500).json({ error: 'تعذر تحديث المنتج' });
   }
 });
 
-app.patch('/api/products/:id/stock', (req, res) => {
+app.patch('/api/products/:id/stock', requireAuth, (req, res) => {
   try {
+    const existing = getProductById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'المنتج غير موجود' });
+
+    const perms = getEffectivePermissions(req.user);
+    if (req.user.role !== 'admin' && (!perms.canToggleStock || !hasCategoryPermission(req.user, existing.category))) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل حالة المخزون' });
+    }
     const { inStock } = req.body;
     const updated = updateProduct(req.params.id, { inStock: Boolean(inStock) });
-    if (!updated) return res.status(404).json({ error: 'Product not found' });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update stock', details: err.message });
+    console.error('[API] PATCH /products stock error:', err);
+    res.status(500).json({ error: 'تعذر تحديث حالة التوفر' });
   }
 });
 
-app.delete('/api/products/:id', (req, res) => {
+app.delete('/api/products/:id', requireAuth, (req, res) => {
   try {
-    const deleted = deleteProduct(req.params.id);
-    if (!deleted) return res.status(404).json({ error: 'Product not found' });
+    const existing = getProductById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'المنتج غير موجود' });
+
+    const perms = getEffectivePermissions(req.user);
+    if (req.user.role !== 'admin' && (!perms.canDeleteProduct || !hasCategoryPermission(req.user, existing.category))) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف المنتجات' });
+    }
+    deleteProduct(req.params.id);
     res.json({ success: true, message: 'تم حذف المنتج بنجاح' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete product', details: err.message });
+    console.error('[API] DELETE /products error:', err);
+    res.status(500).json({ error: 'تعذر حذف المنتج' });
   }
 });
 
@@ -221,159 +507,342 @@ app.get('/api/categories', (req, res) => {
     const categories = getCategories();
     res.json(categories);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch categories', details: err.message });
+    console.error('[API] GET /categories error:', err);
+    res.status(500).json({ error: 'تعذر جلب الأقسام' });
   }
 });
 
-app.post('/api/categories', (req, res) => {
+app.post('/api/categories', requireAuth, (req, res) => {
   try {
+    const perms = getEffectivePermissions(req.user);
+    if (req.user.role !== 'admin' && !perms.canAddCategory && !perms.canManageCategories) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية إضافة أقسام' });
+    }
     const { name } = req.body;
     if (!name) return res.status(400).json({ error: 'اسم القسم مطلوب' });
-    const newCat = addCategory(req.body);
+    const newCat = addCategory({
+      ...req.body,
+      name: cleanText(name, 120)
+    });
     res.status(201).json(newCat);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create category', details: err.message });
+    console.error('[API] POST /categories error:', err);
+    res.status(500).json({ error: 'تعذر إنشاء القسم' });
   }
 });
 
-app.put('/api/categories/:id', (req, res) => {
+app.put('/api/categories/:id', requireAuth, (req, res) => {
   try {
+    const perms = getEffectivePermissions(req.user);
+    if (req.user.role !== 'admin' && !perms.canEditCategory && !perms.canManageCategories) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل الأقسام' });
+    }
     const updated = updateCategory(req.params.id, req.body);
-    if (!updated) return res.status(404).json({ error: 'Category not found' });
+    if (!updated) return res.status(404).json({ error: 'القسم غير موجود' });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update category', details: err.message });
+    console.error('[API] PUT /categories error:', err);
+    res.status(500).json({ error: 'تعذر تحديث القسم' });
   }
 });
 
-app.delete('/api/categories/:id', (req, res) => {
+app.delete('/api/categories/:id', requireAuth, (req, res) => {
   try {
+    const perms = getEffectivePermissions(req.user);
+    if (req.user.role !== 'admin' && !perms.canDeleteCategory && !perms.canManageCategories) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف الأقسام' });
+    }
     if (req.params.id === 'all') {
       return res.status(400).json({ error: 'لا يمكن حذف قسم الكل الافتراضي' });
     }
     const deleted = deleteCategory(req.params.id);
-    if (!deleted) return res.status(404).json({ error: 'Category not found' });
+    if (!deleted) return res.status(404).json({ error: 'القسم غير موجود' });
     res.json({ success: true, message: 'تم حذف القسم بنجاح' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete category', details: err.message });
+    console.error('[API] DELETE /categories error:', err);
+    res.status(500).json({ error: 'تعذر حذف القسم' });
   }
 });
 
 // ---------------- ORDERS ----------------
-app.get('/api/orders', (req, res) => {
+function doesOrderBelongToUser(order, user) {
+  if (!order || !user) return false;
+  if (order.customerId && order.customerId === user.id) return true;
+  if (user.email && order.customer?.email && order.customer.email.toLowerCase() === user.email.toLowerCase()) return true;
+  const userPhone = normalizePhoneDigits(user.phone);
+  const orderPhone = normalizePhoneDigits(order.customer?.phone);
+  if (userPhone && orderPhone && userPhone === orderPhone) return true;
+  return false;
+}
+
+app.get('/api/orders', requireAuth, (req, res) => {
   try {
     const orders = getOrders();
-    res.json(orders);
+    if (req.user.role === 'admin' || canAccessOrdersTab(req.user)) {
+      return res.json(orders);
+    }
+    // Customers see ONLY their own orders
+    const ownOrders = orders.filter(o => doesOrderBelongToUser(o, req.user));
+    res.json(ownOrders);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch orders', details: err.message });
+    console.error('[API] GET /orders error:', err);
+    res.status(500).json({ error: 'تعذر جلب الطلبات' });
   }
 });
 
-app.get('/api/orders/:id', (req, res) => {
+app.get('/api/orders/:id', requireAuth, (req, res) => {
   const order = getOrderById(req.params.id);
-  if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (!order) return res.status(404).json({ error: 'الطلب غير موجود' });
+  if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user) && !doesOrderBelongToUser(order, req.user)) {
+    return res.status(403).json({ error: 'ليس لديك صلاحية عرض هذا الطلب' });
+  }
   res.json(order);
 });
 
-app.post('/api/orders', (req, res) => {
+app.post('/api/orders', publicWriteLimiter, (req, res) => {
   try {
-    const { customer, items, total } = req.body;
-    if (!customer || !items || !Array.isArray(items) || items.length === 0) {
+    const { customer, items, appliedCoupon } = req.body;
+    if (!customer || !items || !Array.isArray(items) || items.length === 0 || items.length > 100) {
       return res.status(400).json({ error: 'بيانات العميل وعناصر السلة مطلوبة' });
     }
-    const newOrder = addOrder(req.body);
+
+    const cleanCustomerName = cleanText(customer.name, 120);
+    const cleanPhone = cleanText(customer.phone, 30);
+    const cleanCity = cleanText(customer.city, 80);
+    const cleanAddress = cleanText(customer.address, 300);
+
+    if (!cleanCustomerName || !cleanPhone || !cleanAddress) {
+      return res.status(400).json({ error: 'الاسم ورقم الجوال والعنوان مطلوبون لإتمام الطلب' });
+    }
+
+    // Re-price items authoritatively from DB when possible to prevent client price tampering
+    const verifiedItems = items.map(item => {
+      const dbProd = item?.id !== undefined ? getProductById(item.id) : null;
+      const unitPrice = dbProd ? Math.max(0, Number(dbProd.price) || 0) : Math.max(0, Number(item.price) || 0);
+      const quantity = Math.min(99, Math.max(1, parseInt(item.quantity, 10) || 1));
+      return {
+        ...item,
+        name: cleanText(dbProd?.name || item.name, 200),
+        price: unitPrice,
+        quantity,
+        customBabyName: cleanText(item.customBabyName, 60),
+        customNotes: cleanText(item.customNotes, 300)
+      };
+    });
+
+    const settings = getSettings();
+    let discountPercent = 0;
+    let validCouponCode = null;
+    if (appliedCoupon) {
+      const check = validateCoupon(appliedCoupon, settings);
+      if (check.isValid) {
+        discountPercent = check.discount;
+        validCouponCode = check.code;
+      } else if (Array.isArray(settings.coupons)) {
+        const cleanCode = String(appliedCoupon).trim().toUpperCase();
+        const found = settings.coupons.find(c => c.isActive && String(c.code).toUpperCase() === cleanCode);
+        if (found) {
+          discountPercent = Math.min(100, Math.max(0, Number(found.discountPercent) || 0));
+          validCouponCode = cleanCode;
+        }
+      }
+    }
+
+    const summary = calculateOrderSummary({
+      cartItems: verifiedItems,
+      discount: discountPercent,
+      appliedCoupon: validCouponCode,
+      storeSettings: settings
+    });
+
+    const sanitizedOrder = {
+      id: cleanText(req.body.id, 40) || undefined,
+      date: cleanText(req.body.date, 40) || new Date().toLocaleDateString('ar-SA'),
+      customerId: req.user?.id || 'guest',
+      customer: {
+        name: cleanCustomerName,
+        phone: cleanPhone,
+        email: cleanText(customer.email || req.user?.email || '', 120),
+        city: cleanCity,
+        address: cleanAddress,
+        paymentMethod: cleanText(customer.paymentMethod, 40) || 'mada'
+      },
+      items: verifiedItems,
+      subtotal: summary.subtotal,
+      discountAmount: summary.discountAmount,
+      shippingCost: summary.shippingCost,
+      total: summary.total,
+      appliedCoupon: validCouponCode,
+      notes: cleanText(req.body.notes, 300),
+      status: 'قيد التجهيز' // Always enforce initial order status server-side
+    };
+
+    const newOrder = addOrder(sanitizedOrder);
     res.status(201).json(newOrder);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create order', details: err.message });
+    console.error('[API] POST /orders error:', err);
+    res.status(500).json({ error: 'تعذر حفظ الطلب' });
   }
 });
 
-app.patch('/api/orders/:id/status', (req, res) => {
+app.patch('/api/orders/:id/status', requireAuth, (req, res) => {
   try {
+    if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تحديث حالة الطلبات' });
+    }
     const { status } = req.body;
-    if (!status) return res.status(400).json({ error: 'حالة الطلب مطلوبة' });
-    const updated = updateOrderStatus(req.params.id, status);
-    if (!updated) return res.status(404).json({ error: 'Order not found' });
+    const cleanStatus = cleanText(status, 60);
+    if (!cleanStatus) return res.status(400).json({ error: 'حالة الطلب مطلوبة' });
+    const updated = updateOrderStatus(req.params.id, cleanStatus);
+    if (!updated) return res.status(404).json({ error: 'الطلب غير موجود' });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update order status', details: err.message });
+    console.error('[API] PATCH /orders status error:', err);
+    res.status(500).json({ error: 'تعذر تحديث حالة الطلب' });
   }
 });
 
-app.delete('/api/orders/:id', (req, res) => {
+app.delete('/api/orders/:id', requireAuth, (req, res) => {
   try {
+    if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف الطلبات' });
+    }
     const deleted = deleteOrder(req.params.id);
-    if (!deleted) return res.status(404).json({ error: 'Order not found' });
+    if (!deleted) return res.status(404).json({ error: 'الطلب غير موجود' });
     res.json({ success: true, message: 'تم حذف الطلب بنجاح' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete order', details: err.message });
+    console.error('[API] DELETE /orders error:', err);
+    res.status(500).json({ error: 'تعذر حذف الطلب' });
   }
 });
 
 // ---------------- USERS & RBAC ----------------
-app.get('/api/users', (req, res) => {
+app.get('/api/users', requireAuth, (req, res) => {
   try {
-    const users = getUsers();
-    // Return sanitized users
+    if (req.user.role !== 'admin' && !canAccessUsersTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية عرض قائمة المستخدمين' });
+    }
+    const users = getUsers(); // Always sanitized without password hashes
     res.json(users);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch users', details: err.message });
+    console.error('[API] GET /users error:', err);
+    res.status(500).json({ error: 'تعذر جلب المستخدمين' });
   }
 });
 
-app.get('/api/users/:id', (req, res) => {
+app.get('/api/users/:id', requireAuth, (req, res) => {
+  if (req.user.role !== 'admin' && !canAccessUsersTab(req.user) && req.params.id !== req.user.id) {
+    return res.status(403).json({ error: 'غير مصرح بعرض هذا الحساب' });
+  }
   const user = getUserById(req.params.id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!user) return res.status(404).json({ error: 'المستخدم غير موجود' });
   res.json(user);
 });
 
-app.post('/api/users', (req, res) => {
+app.post('/api/users', requireAuth, (req, res) => {
   try {
-    const { name, phone } = req.body;
+    if (req.user.role !== 'admin' && !canAccessUsersTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية إضافة مستخدمين' });
+    }
+    const { name, phone, email, city, address, password, role, permissions } = req.body;
     if (!name || !phone) return res.status(400).json({ error: 'اسم المستخدم ورقم الجوال مطلوبان' });
-    const newUser = addUser(req.body);
+
+    const requestedRole = role || 'customer';
+    if (requestedRole === 'admin' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'فقط المدير العام يمكنه إنشاء حساب مدير عام' });
+    }
+
+    const newUser = addUser({
+      name: cleanText(name, 100),
+      phone: cleanText(phone, 30),
+      email: cleanText(email, 120).toLowerCase(),
+      city: cleanText(city, 60) || 'الرياض',
+      address: cleanText(address, 250),
+      password: cleanText(password, 100),
+      role: requestedRole,
+      permissions: permissions || ROLE_PRESETS[requestedRole]?.permissions || EMPTY_PERMISSIONS
+    });
     res.status(201).json(newUser);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create user', details: err.message });
+    console.error('[API] POST /users error:', err);
+    res.status(500).json({ error: 'تعذر إنشاء المستخدم' });
   }
 });
 
-app.put('/api/users/:id', (req, res) => {
+app.put('/api/users/:id', requireAuth, (req, res) => {
   try {
-    const updated = updateUser(req.params.id, req.body);
-    if (!updated) return res.status(404).json({ error: 'User not found' });
+    if (req.user.role !== 'admin' && !canAccessUsersTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل بيانات المستخدمين' });
+    }
+    const target = getUserById(req.params.id);
+    if (!target) return res.status(404).json({ error: 'المستخدم غير موجود' });
+
+    if ((target.role === 'admin' || req.body.role === 'admin') && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'فقط المدير العام يمكنه تعديل حساب مدير عام' });
+    }
+
+    const safeUpdates = {};
+    if (req.body.name !== undefined) safeUpdates.name = cleanText(req.body.name, 100);
+    if (req.body.phone !== undefined) safeUpdates.phone = cleanText(req.body.phone, 30);
+    if (req.body.email !== undefined) safeUpdates.email = cleanText(req.body.email, 120).toLowerCase();
+    if (req.body.city !== undefined) safeUpdates.city = cleanText(req.body.city, 60);
+    if (req.body.address !== undefined) safeUpdates.address = cleanText(req.body.address, 250);
+    if (req.body.role !== undefined) safeUpdates.role = req.body.role;
+    if (req.body.permissions !== undefined) safeUpdates.permissions = req.body.permissions;
+    if (req.body.password && String(req.body.password).trim().length > 0) {
+      safeUpdates.password = cleanText(req.body.password, 100);
+    }
+
+    const updated = updateUser(req.params.id, safeUpdates);
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update user', details: err.message });
+    console.error('[API] PUT /users error:', err);
+    res.status(500).json({ error: 'تعذر تحديث بيانات المستخدم' });
   }
 });
 
-app.put('/api/users/:id/permissions', (req, res) => {
+app.put('/api/users/:id/permissions', requireAuth, (req, res) => {
   try {
+    if (req.user.role !== 'admin' && !canAccessUsersTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل الصلاحيات' });
+    }
+    const target = getUserById(req.params.id);
+    if (!target) return res.status(404).json({ error: 'المستخدم غير موجود' });
+
     const { permissions, role } = req.body;
+    if ((target.role === 'admin' || role === 'admin') && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'فقط المدير العام يمكنه تعديل صلاحيات مدير عام' });
+    }
+
     const updates = { permissions };
     if (role) updates.role = role;
     const updated = updateUser(req.params.id, updates);
-    if (!updated) return res.status(404).json({ error: 'User not found' });
-    
-    // Broadcast instantly to all connected browser sessions & mobile devices
+
+    // Broadcast strictly sanitized permissions update
     broadcastRealtimeEvent('PERMISSIONS_UPDATED', {
       userId: req.params.id,
-      user: updated,
       permissions: updated.permissions,
       role: updated.role
     });
 
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update permissions', details: err.message });
+    console.error('[API] PUT /users permissions error:', err);
+    res.status(500).json({ error: 'تعذر تحديث الصلاحيات' });
   }
 });
 
-app.delete('/api/users/:id', (req, res) => {
+app.delete('/api/users/:id', requireAuth, (req, res) => {
   try {
-    const deleted = deleteUser(req.params.id);
-    if (!deleted) return res.status(404).json({ error: 'User not found' });
+    if (req.user.role !== 'admin' && !canAccessUsersTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف المستخدمين' });
+    }
+    const target = getUserById(req.params.id);
+    if (!target) return res.status(404).json({ error: 'المستخدم غير موجود' });
+    if (target.role === 'admin' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'فقط المدير العام يمكنه حذف حساب مدير عام' });
+    }
+    deleteUser(req.params.id);
     res.json({ success: true, message: 'تم حذف حساب المستخدم بنجاح' });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -389,72 +858,113 @@ app.post('/api/auth/login', (req, res) => {
     }
 
     const cleanPass = String(password).trim();
-    const user = findUserByIdentifier(identifier);
+    const userRecord = findAuthUserByIdentifier(identifier);
 
-    // Admin master check — use env var in production, fallback for local dev
-    const ADMIN_MASTER_PASS = process.env.ADMIN_MASTER_PASS || '12345678';
-    const adminEmails = (process.env.ADMIN_EMAILS || 'msaawadi2016@gmail.com,admin@littleangel.com,littleangel@gmail.com,almalakalsaghir@gmail.com').split(',');
-    const cleanId = String(identifier).trim().toLowerCase();
-    const isAdminEmail = adminEmails.some(e => cleanId === e.trim()) || cleanId.includes('msaawadi') || cleanId.includes('admin');
-    const isAdminPass = cleanPass === ADMIN_MASTER_PASS;
-
-    if (isAdminEmail && isAdminPass) {
-      const db = loadDb();
-      const adminUser = db.users.find(u => u.role === 'admin') || db.users[0];
-      return res.json({
-        success: true,
-        user: adminUser,
-        role: adminUser.role,
-        isStaff: true
-      });
-    }
-
-    if (!user) {
+    if (!userRecord) {
       return res.status(401).json({ success: false, message: 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور' });
     }
 
-    const isPassValid = user.password === cleanPass || cleanPass === ADMIN_MASTER_PASS;
+    const isPassValid = verifyPassword(cleanPass, userRecord.password);
     if (!isPassValid) {
-      return res.status(401).json({ success: false, message: 'كلمة المرور غير صحيحة' });
+      return res.status(401).json({ success: false, message: 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور' });
     }
 
-    const isStaff = ['admin', 'supervisor', 'editor', 'order_specialist'].includes(user.role);
+    // Automatically upgrade any legacy plaintext password in DB to scrypt hash
+    if (!String(userRecord.password || '').startsWith('scrypt:')) {
+      upgradeUserPasswordHash(userRecord.id, cleanPass);
+    }
+
+    const safeUser = sanitizeUser(userRecord);
+    const token = signAuthToken(safeUser);
+    const isStaff = isStaffUser(safeUser);
 
     res.json({
       success: true,
-      user,
-      role: user.role,
+      token,
+      user: safeUser,
+      role: safeUser.role,
       isStaff
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'خطأ في معالجة تسجيل الدخول', details: err.message });
+    console.error('[API] POST /auth/login error:', err);
+    res.status(500).json({ success: false, message: 'خطأ في معالجة تسجيل الدخول' });
   }
 });
 
 app.post('/api/auth/register', (req, res) => {
   try {
-    const { name, phone, email, password } = req.body;
-    if (!name || !phone || !password) {
+    const { name, phone, email, city, address, deliveryNotes, password } = req.body;
+    const cleanName = cleanText(name, 80);
+    const cleanPhone = cleanText(phone, 20);
+    const cleanEmail = cleanText(email, 100).toLowerCase();
+    const cleanPass = String(password || '').trim();
+
+    if (!cleanName || !cleanPhone || !cleanPass) {
       return res.status(400).json({ success: false, message: 'يرجى إكمال الحقول الإلزامية (الاسم، الجوال، كلمة المرور)' });
     }
+    if (normalizePhoneDigits(cleanPhone).length < 8) {
+      return res.status(400).json({ success: false, message: 'يرجى إدخال رقم جوال صحيح' });
+    }
+    if (cleanPass.length < 4 || cleanPass.length > 64) {
+      return res.status(400).json({ success: false, message: 'كلمة المرور يجب أن تكون بين 4 و 64 خانة' });
+    }
 
-    const existing = findUserByIdentifier(phone) || (email && findUserByIdentifier(email));
+    const existing = findUserByIdentifier(cleanPhone) || (cleanEmail && findUserByIdentifier(cleanEmail));
     if (existing) {
       return res.status(409).json({ success: false, message: 'رقم الجوال أو البريد مسجل مسبقاً، يرجى تسجيل الدخول' });
     }
 
+    // Strictly whitelist customer-only fields (prevent role/permission injection)
     const newUser = addUser({
-      ...req.body,
-      role: 'customer'
+      name: cleanName,
+      phone: cleanPhone,
+      email: cleanEmail,
+      city: cleanText(city, 50) || 'الرياض',
+      address: cleanText(address, 250),
+      deliveryNotes: cleanText(deliveryNotes, 200),
+      password: cleanPass,
+      role: 'customer',
+      permissions: { ...EMPTY_PERMISSIONS, categoriesMode: 'none' }
     });
+
+    const token = signAuthToken(newUser);
 
     res.status(201).json({
       success: true,
+      token,
       user: newUser,
       role: 'customer'
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'فشل إنشاء الحساب', details: err.message });
+    console.error('[API] POST /auth/register error:', err);
+    res.status(500).json({ success: false, message: 'فشل إنشاء الحساب' });
+  }
+});
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  res.json({
+    success: true,
+    user: req.user,
+    role: req.user.role,
+    isStaff: isStaffUser(req.user)
+  });
+});
+
+app.put('/api/auth/profile', requireAuth, (req, res) => {
+  try {
+    const allowedProfile = {
+      name: cleanText(req.body.name || req.user.name, 80),
+      phone: cleanText(req.body.phone || req.user.phone, 20),
+      email: cleanText(req.body.email !== undefined ? req.body.email : req.user.email, 100).toLowerCase(),
+      city: cleanText(req.body.city || req.user.city, 50) || 'الرياض',
+      address: cleanText(req.body.address !== undefined ? req.body.address : req.user.address, 250),
+      deliveryNotes: cleanText(req.body.deliveryNotes !== undefined ? req.body.deliveryNotes : req.user.deliveryNotes, 200)
+    };
+    const updated = updateUser(req.user.id, allowedProfile);
+    res.json({ success: true, user: updated });
+  } catch (err) {
+    console.error('[API] PUT /auth/profile error:', err);
+    res.status(500).json({ error: 'تعذر تحديث الملف الشخصي' });
   }
 });
 
@@ -464,16 +974,35 @@ app.get('/api/settings', (req, res) => {
     const settings = getSettings();
     res.json(settings);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch settings', details: err.message });
+    console.error('[API] GET /settings error:', err);
+    res.status(500).json({ error: 'تعذر جلب الإعدادات' });
   }
 });
 
-app.put('/api/settings', (req, res) => {
+app.put('/api/settings', requireAuth, (req, res) => {
   try {
-    const updated = updateSettings(req.body);
+    if (req.user.role !== 'admin' && !canAccessSettingsTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل إعدادات المتجر' });
+    }
+    const allowedKeys = [
+      'storeName', 'storeSubtitle', 'storeSlogan', 'storeDescription', 'logoUrl',
+      'primaryColor', 'secondaryColor', 'brandColor', 'brandColorHover',
+      'announcementText', 'couponCode', 'couponDiscountPercent', 'coupons',
+      'shippingFee', 'standardShippingFee', 'freeShippingThreshold',
+      'whatsappNumber', 'displayPhoneNumber', 'instagramUrl', 'tiktokUrl', 'snapchatUrl',
+      'enableCustomNameEmbroidery', 'taxRatePercent'
+    ];
+    const safeSettings = {};
+    for (const key of allowedKeys) {
+      if (req.body[key] !== undefined) {
+        safeSettings[key] = req.body[key];
+      }
+    }
+    const updated = updateSettings(safeSettings);
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update settings', details: err.message });
+    console.error('[API] PUT /settings error:', err);
+    res.status(500).json({ error: 'تعذر حفظ الإعدادات' });
   }
 });
 
@@ -481,68 +1010,116 @@ app.put('/api/settings', (req, res) => {
 app.get('/api/reviews', (req, res) => {
   try {
     const { productId, status, isVisible, search } = req.query;
-    const reviews = getReviews({ productId, status, isVisible, search });
-    res.json(reviews);
+    const isReviewModerator = req.user && (req.user.role === 'admin' || canAccessReviewsTab(req.user));
+
+    if (isReviewModerator) {
+      const reviews = getReviews({ productId, status, isVisible, search });
+      return res.json(reviews);
+    }
+
+    // Public storefront callers ONLY receive visible/approved reviews and NO reviewer PII
+    const approved = getReviews({ productId, search }).filter(r => r && (r.isVisible || r.status === 'approved'));
+    res.json(approved.map(sanitizeReviewPublic));
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch reviews', details: err.message });
+    console.error('[API] GET /reviews error:', err);
+    res.status(500).json({ error: 'تعذر جلب التقييمات' });
   }
 });
 
 app.get('/api/reviews/:id', (req, res) => {
   const review = getReviewById(req.params.id);
   if (!review) return res.status(404).json({ error: 'التعليق غير موجود' });
+  const isReviewModerator = req.user && (req.user.role === 'admin' || canAccessReviewsTab(req.user));
+  if (!isReviewModerator) {
+    if (!review.isVisible && review.status !== 'approved') {
+      return res.status(404).json({ error: 'التعليق غير موجود' });
+    }
+    return res.json(sanitizeReviewPublic(review));
+  }
   res.json(review);
 });
 
-app.post('/api/reviews', (req, res) => {
+app.post('/api/reviews', publicWriteLimiter, (req, res) => {
   try {
-    const { customerName, comment, rating } = req.body;
-    if (!customerName || !comment) {
+    const cleanName = cleanText(req.body.customerName, 80);
+    const cleanComment = cleanText(req.body.comment, 1000);
+    if (!cleanName || !cleanComment) {
       return res.status(400).json({ error: 'اسم العميل والتعليق مطلوبان' });
     }
-    const newReview = addReview(req.body);
+
+    const isReviewModerator = req.user && (req.user.role === 'admin' || canAccessReviewsTab(req.user));
+    const safeReview = {
+      productId: req.body.productId || null,
+      productName: cleanText(req.body.productName, 200) || 'منتج عام',
+      productImage: req.body.productImage || '',
+      customerName: cleanName,
+      customerEmail: cleanText(req.body.customerEmail, 120),
+      customerPhone: cleanText(req.body.customerPhone, 30),
+      rating: Math.min(5, Math.max(1, Number(req.body.rating) || 5)),
+      comment: cleanComment,
+      // Enforce moderation unless created by an authorized review moderator
+      isVisible: isReviewModerator ? Boolean(req.body.isVisible) : false,
+      status: isReviewModerator && req.body.isVisible ? 'approved' : 'pending'
+    };
+
+    const newReview = addReview(safeReview);
     broadcastRealtimeEvent('REVIEWS_UPDATED', {
       action: 'ADD_REVIEW',
-      review: newReview
+      reviewId: newReview.id
     });
-    res.status(201).json(newReview);
+    res.status(201).json(isReviewModerator ? newReview : sanitizeReviewPublic(newReview));
   } catch (err) {
-    res.status(500).json({ error: 'Failed to save review', details: err.message });
+    console.error('[API] POST /reviews error:', err);
+    res.status(500).json({ error: 'تعذر حفظ التعليق' });
   }
 });
 
-app.patch('/api/reviews/:id/visibility', (req, res) => {
+app.patch('/api/reviews/:id/visibility', requireAuth, (req, res) => {
   try {
+    if (req.user.role !== 'admin' && !canAccessReviewsTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية إدارة التعليقات' });
+    }
     const { isVisible } = req.body;
     const updated = updateReviewVisibility(req.params.id, isVisible);
     if (!updated) return res.status(404).json({ error: 'التعليق غير موجود' });
     broadcastRealtimeEvent('REVIEWS_UPDATED', {
       action: 'UPDATE_VISIBILITY',
-      review: updated
+      reviewId: updated.id
     });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update review visibility', details: err.message });
+    console.error('[API] PATCH /reviews visibility error:', err);
+    res.status(500).json({ error: 'تعذر تحديث ظهور التعليق' });
   }
 });
 
-app.patch('/api/reviews/:id/status', (req, res) => {
+app.patch('/api/reviews/:id/status', requireAuth, (req, res) => {
   try {
+    if (req.user.role !== 'admin' && !canAccessReviewsTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية إدارة التعليقات' });
+    }
     const { status } = req.body;
+    if (!['approved', 'pending', 'hidden'].includes(status)) {
+      return res.status(400).json({ error: 'حالة تعليق غير صالحة' });
+    }
     const updated = updateReviewStatus(req.params.id, status);
     if (!updated) return res.status(404).json({ error: 'التعليق غير موجود' });
     broadcastRealtimeEvent('REVIEWS_UPDATED', {
       action: 'UPDATE_STATUS',
-      review: updated
+      reviewId: updated.id
     });
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update review status', details: err.message });
+    console.error('[API] PATCH /reviews status error:', err);
+    res.status(500).json({ error: 'تعذر تحديث حالة التعليق' });
   }
 });
 
-app.delete('/api/reviews/:id', (req, res) => {
+app.delete('/api/reviews/:id', requireAuth, (req, res) => {
   try {
+    if (req.user.role !== 'admin' && !canAccessReviewsTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية حذف التعليقات' });
+    }
     const deleted = deleteReview(req.params.id);
     if (!deleted) return res.status(404).json({ error: 'التعليق غير موجود' });
     broadcastRealtimeEvent('REVIEWS_UPDATED', {
@@ -551,7 +1128,8 @@ app.delete('/api/reviews/:id', (req, res) => {
     });
     res.json({ success: true, message: 'تم حذف التعليق بنجاح' });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete review', details: err.message });
+    console.error('[API] DELETE /reviews error:', err);
+    res.status(500).json({ error: 'تعذر حذف التعليق' });
   }
 });
 
@@ -566,6 +1144,6 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Little Angel Backend API Server is Running!`);
   console.log(`📡 URL: http://localhost:${PORT}`);
   console.log(`🩺 Health: http://localhost:${PORT}/api/health`);
-  console.log(`📊 Overview: http://localhost:${PORT}/api/overview`);
+  console.log(`🔒 Auth & RBAC Middleware Active`);
   console.log(`=================================================`);
 });

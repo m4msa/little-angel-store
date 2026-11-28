@@ -1,11 +1,78 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { initialProducts, initialCategories } from '../src/data/mockProducts.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_FILE = path.join(__dirname, 'data', 'store_db.json');
+
+/**
+ * Hash a plain password using scrypt with a random 16-byte salt.
+ */
+export function hashPassword(plainPassword) {
+  const clean = String(plainPassword || '');
+  if (!clean) return '';
+  if (clean.startsWith('scrypt:')) return clean;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derivedKey = crypto.scryptSync(clean, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derivedKey}`;
+}
+
+/**
+ * Verify a candidate password against stored hash (or legacy plaintext).
+ */
+export function verifyPassword(plainPassword, storedPassword) {
+  if (!plainPassword || !storedPassword) return false;
+  const candidate = String(plainPassword);
+  const stored = String(storedPassword);
+
+  if (stored.startsWith('scrypt:')) {
+    const parts = stored.split(':');
+    if (parts.length !== 3) return false;
+    const [, salt, hashHex] = parts;
+    try {
+      const expected = Buffer.from(hashHex, 'hex');
+      const actual = crypto.scryptSync(candidate, salt, 64);
+      if (expected.length !== actual.length) return false;
+      return crypto.timingSafeEqual(expected, actual);
+    } catch {
+      return false;
+    }
+  }
+
+  // Legacy plaintext compatibility: constant-time compare when lengths match
+  try {
+    const a = Buffer.from(candidate, 'utf8');
+    const b = Buffer.from(stored, 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Strip sensitive fields before returning any user object over API/SSE.
+ */
+export function sanitizeUser(user) {
+  if (!user || typeof user !== 'object') return null;
+  const { password, ...safeUser } = user;
+  return safeUser;
+}
+
+/**
+ * Normalize Saudi / international phone numbers to digits for exact comparison.
+ */
+export function normalizePhoneDigits(raw) {
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00966')) return '0' + digits.slice(5);
+  if (digits.startsWith('966') && digits.length >= 12) return '0' + digits.slice(3);
+  if (digits.startsWith('5') && digits.length === 9) return '0' + digits;
+  return digits;
+}
 
 const DEFAULT_USERS = [
   {
@@ -475,38 +542,62 @@ export function deleteOrder(id) {
 }
 
 // ---------------- USERS & RBAC ----------------
-export function getUsers() {
+export function getUsers({ includeSecrets = false } = {}) {
   const db = loadDb();
-  return db.users || [];
+  const list = db.users || [];
+  return includeSecrets ? list : list.map(sanitizeUser);
 }
 
-export function getUserById(id) {
+export function getUserById(id, { includeSecrets = false } = {}) {
   const db = loadDb();
-  return db.users.find(u => u.id === id) || null;
+  const found = db.users.find(u => u.id === id) || null;
+  if (!found) return null;
+  return includeSecrets ? found : sanitizeUser(found);
+}
+
+/**
+ * Internal auth lookup (includes password hash ONLY for server-side login verification).
+ * Requires exact email or exact normalized phone (>= 8 digits).
+ */
+export function findAuthUserByIdentifier(identifier) {
+  const db = loadDb();
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  if (!cleanId) return null;
+
+  // Check if input looks like email vs phone
+  const looksLikeEmail = cleanId.includes('@');
+  const normInputPhone = !looksLikeEmail ? normalizePhoneDigits(cleanId) : '';
+
+  return db.users.find(u => {
+    if (!u) return false;
+    const uEmail = (u.email || '').trim().toLowerCase();
+    if (uEmail && uEmail === cleanId) return true;
+
+    if (normInputPhone && normInputPhone.length >= 8) {
+      const uPhone = normalizePhoneDigits(u.phone);
+      if (uPhone && uPhone === normInputPhone) return true;
+    }
+    return false;
+  }) || null;
 }
 
 export function findUserByIdentifier(identifier) {
-  const db = loadDb();
-  const cleanId = (identifier || '').trim().toLowerCase();
-  const cleanPhone = cleanId.replace(/[^0-9]/g, '');
-
-  return db.users.find(u => {
-    const uEmail = (u.email || '').toLowerCase();
-    const uPhone = (u.phone ? String(u.phone) : '').replace(/[^0-9]/g, '');
-    return (uEmail && uEmail === cleanId) || (cleanPhone && uPhone && uPhone.includes(cleanPhone));
-  }) || null;
+  const found = findAuthUserByIdentifier(identifier);
+  return found ? sanitizeUser(found) : null;
 }
 
 export function addUser(userData) {
   const db = loadDb();
+  const rawPassword = userData.password ? String(userData.password).trim() : '';
   const newUser = {
     ...userData,
     id: userData.id || `USR-${Date.now()}`,
+    password: rawPassword ? hashPassword(rawPassword) : '',
     createdAt: userData.createdAt || new Date().toLocaleDateString('ar-SA')
   };
   db.users = [newUser, ...db.users];
   saveDb(db);
-  return newUser;
+  return sanitizeUser(newUser);
 }
 
 export function updateUser(id, updates) {
@@ -514,13 +605,36 @@ export function updateUser(id, updates) {
   const index = db.users.findIndex(u => u.id === id);
   if (index === -1) return null;
 
+  const existing = db.users[index];
+  const nextUpdates = { ...updates };
+
+  // Hash new password if supplied; preserve existing password if blank/omitted
+  if (nextUpdates.password !== undefined) {
+    const trimmedPass = String(nextUpdates.password || '').trim();
+    if (trimmedPass) {
+      nextUpdates.password = hashPassword(trimmedPass);
+    } else {
+      delete nextUpdates.password;
+    }
+  }
+
   db.users[index] = {
-    ...db.users[index],
-    ...updates,
-    id: db.users[index].id // preserve id
+    ...existing,
+    ...nextUpdates,
+    id: existing.id // preserve id
   };
   saveDb(db);
-  return db.users[index];
+  return sanitizeUser(db.users[index]);
+}
+
+export function upgradeUserPasswordHash(id, plainPassword) {
+  const db = loadDb();
+  const index = db.users.findIndex(u => u.id === id);
+  if (index === -1) return;
+  if (!String(db.users[index].password || '').startsWith('scrypt:')) {
+    db.users[index].password = hashPassword(plainPassword);
+    saveDb(db);
+  }
 }
 
 export function deleteUser(id) {

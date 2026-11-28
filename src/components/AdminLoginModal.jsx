@@ -1,17 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Lock, Mail, KeyRound, AlertCircle, ShieldCheck, Eye, EyeOff, ShieldAlert } from 'lucide-react';
-import { sanitizeString, safeJsonParse } from '../utils/security';
+import { sanitizeString } from '../utils/security';
+import api from '../services/api';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 30;
-
-const DEFAULT_ADMIN_EMAILS = [
-  'msaawadi2016@gmail.com',
-  'admin@littleangel.com',
-  'littleangel@gmail.com',
-  'almalakalsaghir@gmail.com',
-  'الملاك الصغير@gmail.com'
-];
 
 export default function AdminLoginModal({
   isOpen = false,
@@ -30,7 +23,6 @@ export default function AdminLoginModal({
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockoutRemaining, setLockoutRemaining] = useState(0);
 
-  const timerRef = useRef(null);
   const lockoutIntervalRef = useRef(null);
 
   // Close on Escape key
@@ -43,7 +35,6 @@ export default function AdminLoginModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      if (timerRef.current) clearTimeout(timerRef.current);
       if (lockoutIntervalRef.current) clearInterval(lockoutIntervalRef.current);
     };
   }, [onClose]);
@@ -67,7 +58,21 @@ export default function AdminLoginModal({
     };
   }, [lockoutRemaining]);
 
-  const handleSubmit = (e) => {
+  const registerFailedAttempt = () => {
+    const nextAttempts = failedAttempts + 1;
+    setFailedAttempts(nextAttempts);
+    setPassword('');
+
+    if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
+      setLockoutRemaining(LOCKOUT_SECONDS);
+      setError(`تم تجاوز الحد الأقصى للمحاولات الخاطئة! تم القفل مؤقتاً لمدة ${LOCKOUT_SECONDS} ثانية.`);
+    } else {
+      const attemptsLeft = MAX_FAILED_ATTEMPTS - nextAttempts;
+      setError(`بيانات الدخول غير صحيحة! تأكد من البريد وكلمة المرور (المحاولات المتبقية: ${attemptsLeft}).`);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -86,53 +91,41 @@ export default function AdminLoginModal({
 
     setIsLoading(true);
 
-    timerRef.current = setTimeout(() => {
-      const isPredefinedEmail = DEFAULT_ADMIN_EMAILS.includes(cleanEmail) ||
-        cleanEmail === 'msaawadi2016@gmail.com' ||
-        cleanEmail === 'admin@littleangel.com';
+    try {
+      const res = await api.login(cleanEmail, cleanPass);
+      setIsLoading(false);
 
-      const storedUsers = safeJsonParse(localStorage.getItem('angel_users'), []);
-      const matchedAdmin = Array.isArray(storedUsers)
-        ? storedUsers.find(
-            (u) =>
-              u &&
-              u.role === 'admin' &&
-              ((u.email && u.email.toLowerCase() === cleanEmail) ||
-                (u.phone && u.phone.replace(/[^0-9]/g, '') === cleanEmail.replace(/[^0-9]/g, '')))
-          )
-        : null;
-
-      const isPassValid =
-        cleanPass === '12345678' ||
-        cleanPass === '123' ||
-        (matchedAdmin && matchedAdmin.password && cleanPass === String(matchedAdmin.password));
-
-      const isEmailValid = isPredefinedEmail || Boolean(matchedAdmin);
-
-      if (isEmailValid && isPassValid) {
-        setIsLoading(false);
-        setFailedAttempts(0);
-        if (typeof onLoginSuccess === 'function') {
-          onLoginSuccess();
-        }
-        if (typeof onClose === 'function') {
-          onClose();
-        }
-      } else {
-        setIsLoading(false);
-        const nextAttempts = failedAttempts + 1;
-        setFailedAttempts(nextAttempts);
-        setPassword('');
-
-        if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
-          setLockoutRemaining(LOCKOUT_SECONDS);
-          setError(`تم تجاوز الحد الأقصى للمحاولات الخاطئة! تم القفل مؤقتاً لمدة ${LOCKOUT_SECONDS} ثانية.`);
-        } else {
-          const attemptsLeft = MAX_FAILED_ATTEMPTS - nextAttempts;
-          setError(`بيانات الدخول غير صحيحة! تأكد من البريد وكلمة المرور (المحاولات المتبقية: ${attemptsLeft}).`);
-        }
+      if (!res || !res.success || !res.user) {
+        registerFailedAttempt();
+        return;
       }
-    }, 400);
+
+      if (!res.isStaff) {
+        setError('هذا الحساب لا يملك صلاحية الدخول إلى لوحة الإدارة.');
+        return;
+      }
+
+      if (res.token) {
+        api.setAuthToken(res.token);
+      }
+
+      setFailedAttempts(0);
+      if (typeof onLoginSuccess === 'function') {
+        onLoginSuccess(res.user, res.token);
+      }
+      if (typeof onClose === 'function') {
+        onClose();
+      }
+    } catch (err) {
+      setIsLoading(false);
+      if (err?.status === 429) {
+        setError(err.message || 'محاولات تسجيل دخول كثيرة، يرجى الانتظار قليلاً.');
+      } else if (err?.status === 401) {
+        registerFailedAttempt();
+      } else {
+        setError('تعذر الاتصال بخادم المصادقة.');
+      }
+    }
   };
 
   const isLockedOut = lockoutRemaining > 0;
@@ -170,7 +163,7 @@ export default function AdminLoginModal({
               بوابة إدارة المتجر
             </h3>
             <p className="text-xs text-slate-500">
-              تسجيل الدخول مخصص فقط لمدير متجر الملاك الصغير
+              تسجيل الدخول مخصص فقط لإدارة متجر الملاك الصغير
             </p>
           </div>
 
@@ -192,7 +185,7 @@ export default function AdminLoginModal({
             {/* Email Field */}
             <div className="space-y-1.5">
               <label htmlFor="modal-admin-email" className="block text-xs font-bold text-slate-700">
-                البريد الإلكتروني للأدمن
+                البريد الإلكتروني أو الجوال
               </label>
               <div className="relative">
                 <input
@@ -203,7 +196,7 @@ export default function AdminLoginModal({
                   dir="ltr"
                   autoComplete="username"
                   maxLength={100}
-                  placeholder="msaawadi2016@gmail.com"
+                  placeholder="admin@littleangel.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white rounded-xl py-2.5 pl-10 pr-3 text-xs outline-none transition-all text-left disabled:opacity-60 disabled:cursor-not-allowed"
@@ -268,37 +261,6 @@ export default function AdminLoginModal({
               )}
             </button>
           </form>
-
-          {/* Quick Credential Hint */}
-          <div className="bg-brand-50/60 border border-brand-100 rounded-2xl p-3 text-[11px] text-slate-600 space-y-1">
-            <div className="flex items-center justify-between">
-              <p className="font-bold text-brand-700">بيانات الدخول التجريبية للأدمن:</p>
-              <button
-                type="button"
-                disabled={isLoading || isLockedOut}
-                onClick={() => {
-                  setEmail('msaawadi2016@gmail.com');
-                  setPassword('12345678');
-                  setError('');
-                }}
-                className="text-[#DF7E93] hover:underline font-bold text-[10px]"
-              >
-                تعبئة سريعة
-              </button>
-            </div>
-            <p>
-              • البريد:{' '}
-              <span className="font-mono text-slate-900 font-bold" dir="ltr">
-                msaawadi2016@gmail.com
-              </span>
-            </p>
-            <p>
-              • كلمة السر:{' '}
-              <span className="font-mono text-slate-900 font-bold" dir="ltr">
-                12345678
-              </span>
-            </p>
-          </div>
         </div>
       </div>
     </div>

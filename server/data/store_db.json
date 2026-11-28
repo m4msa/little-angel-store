@@ -2000,7 +2000,7 @@
       "phone": "0550000000",
       "city": "الرياض",
       "address": "حي النرجس، شارع عثمان بن عفان",
-      "password": "12345678",
+      "password": "scrypt:f8bdb5242f74063b0c679c8af0985ac1:aece6f89941036efd3eae22bceedead6298300920c2353227a537752c07a04e3a61bfdaefacb02fbc8043263511eda16638a9e4d852bfbf856ac6306a3551460",
       "role": "admin",
       "createdAt": "2026-01-01",
       "permissions": {
@@ -2029,7 +2029,7 @@
       "phone": "555545555",
       "city": "الرياض",
       "address": "العزيزه",
-      "password": "12345678",
+      "password": "scrypt:a12dfa9f1ee8d28e8603ad205922c5d0:5990eeec4feb12a90692d4df462de175eb09b082b93de3349195275917865767d68e1bb2639678614bb6d5b79d737261c53669caa057765e5d6240c9c65d8468",
       "role": "editor",
       "createdAt": "2026-02-25",
       "permissions": {
@@ -2065,7 +2065,7 @@
       "phone": "0551122334",
       "city": "الرياض",
       "address": "حي الملقا - شارع التحلية",
-      "password": "123",
+      "password": "scrypt:1e240f4dfe5e71e8efd91ca045bdee1d:7a0c261a8851a69d0e13b8c51d89871ba75123fb822b958ce0817bd58bedd4c9949e22972ca7bb7447d5c4b5f9233310a442386a1d2afc2a89dbfba6654b1a22",
       "role": "supervisor",
       "createdAt": "2026-02-01",
       "permissions": {
@@ -2099,7 +2099,7 @@
       "phone": "0551234567",
       "city": "الرياض",
       "address": "حي الياسمين، شارع أنس بن مالك، فيلا 14",
-      "password": "123",
+      "password": "scrypt:069b6b44215e5d65bc8f494660e78076:3036a349d2074a4c822d03f3e035e1f5f38d681fbe4e3a54e23c7568270cb3cff97b0d61d5e619737be265d204889d0886822bcf9278f39163981ad929eac005",
       "role": "customer",
       "createdAt": "2026-02-15",
       "permissions": {
@@ -2235,7 +2235,7 @@
   },
   "meta": {
     "createdAt": "2026-11-25T20:50:51.008Z",
-    "updatedAt": "2026-11-28T10:14:16.263Z",
+    "updatedAt": "2026-11-28T21:38:35.931Z",
     "version": "1.0.0"
   },
   "reviews": [
