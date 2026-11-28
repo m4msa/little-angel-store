@@ -190,6 +190,13 @@ export default function App() {
     );
   };
 
+  // Auth provider capabilities (Email OTP via SMTP, Google OAuth)
+  const [authProviders, setAuthProviders] = useState({
+    emailOtpEnabled: false,
+    googleEnabled: false,
+    googleClientId: ''
+  });
+
   // Fetch protected resources for an authenticated user
   const syncAuthenticatedData = async (authUser) => {
     if (!authUser || !api.getAuthToken()) return;
@@ -227,15 +234,24 @@ export default function App() {
     async function syncWithBackend() {
       try {
         const hasToken = Boolean(api.getAuthToken());
-        const [pRes, cRes, sRes, rRes, meRes] = await Promise.allSettled([
+        const [pRes, cRes, sRes, rRes, provRes, meRes] = await Promise.allSettled([
           api.getProducts(),
           api.getCategories(),
           api.getSettings(),
           api.getReviews(),
+          api.getAuthProviders(),
           hasToken ? api.getMe() : Promise.resolve(null)
         ]);
 
         if (!isMounted) return;
+
+        if (provRes.status === 'fulfilled' && provRes.value) {
+          setAuthProviders({
+            emailOtpEnabled: Boolean(provRes.value.emailOtpEnabled),
+            googleEnabled: Boolean(provRes.value.googleEnabled),
+            googleClientId: provRes.value.googleClientId || ''
+          });
+        }
 
         if (pRes.status === 'fulfilled' && Array.isArray(pRes.value) && pRes.value.length > 0) {
           setProducts(pRes.value);
@@ -1058,7 +1074,8 @@ export default function App() {
         city: data.city,
         address: data.address.trim(),
         deliveryNotes: (data.deliveryNotes || '').trim(),
-        password: data.password.trim()
+        password: data.password.trim(),
+        otpCode: data.otpCode ? String(data.otpCode).trim() : undefined
       });
 
       if (!res || !res.success || !res.user) {
@@ -1093,6 +1110,58 @@ export default function App() {
         success: false,
         message: err?.message || 'رقم الجوال أو البريد مسجل مسبقاً أو البيانات غير صالحة'
       };
+    }
+  };
+
+  const handleSendEmailOtp = async (email) => {
+    try {
+      const res = await api.sendEmailOtp(email);
+      return { success: true, message: res?.message || 'تم إرسال رمز التحقق إلى بريدك الإلكتروني' };
+    } catch (err) {
+      return { success: false, message: err?.message || 'تعذر إرسال رمز التحقق حالياً' };
+    }
+  };
+
+  const handleGoogleLogin = async (credential) => {
+    try {
+      const res = await api.loginWithGoogle(credential);
+      if (!res || !res.success || !res.user) {
+        return { success: false, message: res?.message || 'تعذر تسجيل الدخول عبر Google' };
+      }
+
+      if (res.token) {
+        api.setAuthToken(res.token);
+      }
+
+      const loggedUser = res.user;
+      const staff = Boolean(res.isStaff || checkIsStaff(loggedUser));
+      setCurrentUser(loggedUser);
+      setIsAdminLoggedIn(staff);
+      if (staff) {
+        sessionStorage.setItem('angel_admin_logged', 'true');
+      } else {
+        sessionStorage.removeItem('angel_admin_logged');
+      }
+
+      await syncAuthenticatedData(loggedUser);
+
+      const hasPendingCheckout = pendingCheckout || sessionStorage.getItem('angel_pending_checkout') === 'true';
+      if (hasPendingCheckout) {
+        setPendingCheckout(false);
+        sessionStorage.removeItem('angel_pending_checkout');
+        navigateTo('store');
+        setTimeout(() => {
+          setIsCheckoutOpen(true);
+          window.history.pushState({ modal: 'checkout' }, '', '#checkout');
+          showToast(`أهلاً بك يا ${loggedUser.name}! جاري نقلك لإتمام طلبك والدفع`);
+        }, 200);
+        return { success: true };
+      }
+
+      showToast(`أهلاً بك يا ${loggedUser.name}! تم الدخول عبر Google بنجاح`);
+      return { success: true };
+    } catch (err) {
+      return { success: false, message: err?.message || 'فشل التحقق من حساب Google' };
     }
   };
 
@@ -1674,6 +1743,9 @@ export default function App() {
             currentUser={currentUser}
             onLogin={handleUserLogin}
             onRegister={handleUserRegister}
+            onSendEmailOtp={handleSendEmailOtp}
+            onGoogleLogin={handleGoogleLogin}
+            authProviders={authProviders}
             onUpdateProfile={handleUpdateProfile}
             onLogout={handleUserLogout}
             onNavigateHome={navigateHome}

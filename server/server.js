@@ -1,9 +1,11 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'url';
 import { rateLimit } from 'express-rate-limit';
 import {
@@ -252,6 +254,90 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'محاولات تسجيل دخول كثيرة، يرجى الانتظار 15 دقيقة.' }
 });
+
+// OTP sending limiter: max 6 codes per 15 minutes per IP
+const otpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'تم إرسال عدد كبير من رموز التحقق، يرجى الانتظار قليلاً.' }
+});
+
+// Email OTP & OAuth Config
+const SMTP_USER = (process.env.SMTP_USER || '').trim();
+const SMTP_PASS = (process.env.SMTP_PASS || '').trim();
+const SMTP_HOST = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
+const SMTP_SECURE = process.env.SMTP_SECURE !== 'false';
+const SMTP_FROM_NAME = (process.env.SMTP_FROM_NAME || 'متجر الملاك الصغير').trim();
+const isSmtpConfigured = Boolean(SMTP_USER && SMTP_PASS);
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+
+let mailTransporter = null;
+function getMailTransporter() {
+  if (!isSmtpConfigured) return null;
+  if (!mailTransporter) {
+    mailTransporter = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_SECURE,
+      auth: {
+        user: SMTP_USER,
+        pass: SMTP_PASS
+      }
+    });
+  }
+  return mailTransporter;
+}
+
+// In-memory hashed OTP store (email -> { hash, salt, expiresAt, attempts, lastSentAt })
+const emailOtpStore = new Map();
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const OTP_COOLDOWN_MS = 60 * 1000; // 60 seconds
+const OTP_MAX_ATTEMPTS = 5;
+
+function hashOtpCode(email, code, salt) {
+  return crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(`${email}:${code}:${salt}`)
+    .digest('hex');
+}
+
+function verifyStoredEmailOtp(email, candidateCode) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanCode = String(candidateCode || '').trim();
+  const record = emailOtpStore.get(cleanEmail);
+  if (!record) {
+    return { valid: false, message: 'يرجى طلب رمز تحقق للبريد الإلكتروني أولاً' };
+  }
+  if (Date.now() > record.expiresAt) {
+    emailOtpStore.delete(cleanEmail);
+    return { valid: false, message: 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد' };
+  }
+  if (!/^\d{6}$/.test(cleanCode)) {
+    return { valid: false, message: 'يرجى إدخال رمز التحقق المكون من 6 أرقام' };
+  }
+  const expectedHash = Buffer.from(record.hash, 'hex');
+  const actualHash = Buffer.from(hashOtpCode(cleanEmail, cleanCode, record.salt), 'hex');
+  const matches = expectedHash.length === actualHash.length && crypto.timingSafeEqual(expectedHash, actualHash);
+
+  if (!matches) {
+    record.attempts += 1;
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      emailOtpStore.delete(cleanEmail);
+      return { valid: false, message: 'تم استنفاد المحاولات الخاطئة للرمز، يرجى طلب رمز تحقق جديد' };
+    }
+    return { valid: false, message: 'رمز التحقق غير صحيح، تأكد من الرمز المرسل إلى بريدك' };
+  }
+
+  emailOtpStore.delete(cleanEmail);
+  return { valid: true };
+}
+
+function isStrictEmail(email) {
+  return /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/.test(email);
+}
 
 // Public mutations (orders / reviews)
 const publicWriteLimiter = rateLimit({
@@ -903,6 +989,158 @@ app.delete('/api/users/:id', requireAuth, (req, res) => {
 });
 
 // ---------------- AUTHENTICATION ----------------
+app.get('/api/auth/providers', (req, res) => {
+  res.json({
+    emailOtpEnabled: isSmtpConfigured,
+    googleEnabled: Boolean(GOOGLE_CLIENT_ID),
+    googleClientId: GOOGLE_CLIENT_ID || ''
+  });
+});
+
+app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
+  try {
+    if (!isSmtpConfigured) {
+      return res.status(503).json({
+        success: false,
+        message: 'خدمة إرسال رموز التحقق عبر البريد غير مفعّلة بعد (يرجى ضبط SMTP_USER و SMTP_PASS في .env)'
+      });
+    }
+
+    const cleanEmail = cleanText(req.body?.email, 100).toLowerCase();
+    if (!cleanEmail || !isStrictEmail(cleanEmail)) {
+      return res.status(400).json({ success: false, message: 'يرجى إدخال بريد إلكتروني صحيح أولاً' });
+    }
+
+    const existing = findUserByIdentifier(cleanEmail);
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: 'هذا البريد الإلكتروني مسجل مسبقاً، يرجى تسجيل الدخول مباشرة'
+      });
+    }
+
+    const prevRecord = emailOtpStore.get(cleanEmail);
+    if (prevRecord && Date.now() - prevRecord.lastSentAt < OTP_COOLDOWN_MS) {
+      const waitSec = Math.ceil((OTP_COOLDOWN_MS - (Date.now() - prevRecord.lastSentAt)) / 1000);
+      return res.status(429).json({
+        success: false,
+        message: `يرجى الانتظار ${waitSec} ثانية قبل طلب رمز تحقق جديد`
+      });
+    }
+
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = hashOtpCode(cleanEmail, otpCode, salt);
+
+    const db = loadDb();
+    const storeName = db.settings?.storeName || 'الملاك الصغير';
+    const transporter = getMailTransporter();
+
+    await transporter.sendMail({
+      from: `"${SMTP_FROM_NAME}" <${SMTP_USER}>`,
+      to: cleanEmail,
+      subject: `رمز التحقق (${otpCode}) - متجر ${storeName}`,
+      text: `مرحباً بك في متجر ${storeName}\n\nرمز التحقق لتأكيد بريدك الإلكتروني هو: ${otpCode}\nصالح لمدة 10 دقائق فقط. لا تشارك هذا الرمز مع أي شخص.`,
+      html: `
+        <div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; max-width: 520px; margin: auto; padding: 24px; border: 1px solid #f5d0d8; border-radius: 16px; background: #fff;">
+          <h2 style="color: #DF7E93; margin-top: 0;">تأكيد بريدك الإلكتروني - ${storeName}</h2>
+          <p style="color: #334155; font-size: 14px; line-height: 1.7;">شكراً لتسجيلك معنا. أدخل الرمز الرقمي التالي لإتمام إنشاء حسابك:</p>
+          <div style="text-align: center; margin: 24px 0;">
+            <span style="display: inline-block; font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 14px 28px; background: #FDF1F4; color: #8F2338; border: 2px dashed #DF7E93; border-radius: 12px;">${otpCode}</span>
+          </div>
+          <p style="color: #64748b; font-size: 12px;">هذا الرمز صالح لمدة <strong>10 دقائق</strong> لمرة واحدة فقط. إذا لم تطلب هذا الرمز، يمكنك تجاهل الرسالة بأمان.</p>
+        </div>
+      `
+    });
+
+    emailOtpStore.set(cleanEmail, {
+      hash,
+      salt,
+      expiresAt: Date.now() + OTP_TTL_MS,
+      attempts: 0,
+      lastSentAt: Date.now()
+    });
+
+    res.json({
+      success: true,
+      message: 'تم إرسال رمز التحقق المكون من 6 أرقام إلى بريدك الإلكتروني بنجاح',
+      expiresInSeconds: Math.floor(OTP_TTL_MS / 1000)
+    });
+  } catch (err) {
+    console.error('[API] POST /auth/send-otp error:', err);
+    res.status(500).json({ success: false, message: 'تعذر إرسال رمز التحقق عبر البريد حالياً' });
+  }
+});
+
+app.post('/api/auth/google', authLimiter, async (req, res) => {
+  try {
+    if (!GOOGLE_CLIENT_ID) {
+      return res.status(503).json({
+        success: false,
+        message: 'تسجيل الدخول عبر Google غير مفعّل بعد (يرجى ضبط GOOGLE_CLIENT_ID في .env)'
+      });
+    }
+
+    const credential = String(req.body?.credential || '').trim();
+    if (!credential) {
+      return res.status(400).json({ success: false, message: 'رمز المصادقة من Google مفقود' });
+    }
+
+    const googleRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    );
+    if (!googleRes.ok) {
+      return res.status(401).json({ success: false, message: 'فشل التحقق من جلسة Google، حاول مرة أخرى' });
+    }
+
+    const tokenInfo = await googleRes.json();
+    const validIssuer = tokenInfo.iss === 'accounts.google.com' || tokenInfo.iss === 'https://accounts.google.com';
+    const isVerifiedEmail = tokenInfo.email_verified === true || tokenInfo.email_verified === 'true';
+    const isUnexpired = Number(tokenInfo.exp) * 1000 > Date.now();
+
+    if (tokenInfo.aud !== GOOGLE_CLIENT_ID || !validIssuer || !isVerifiedEmail || !isUnexpired || !tokenInfo.email) {
+      return res.status(401).json({ success: false, message: 'بيانات التحقق من Google غير صالحة أو منتهية' });
+    }
+
+    const verifiedEmail = String(tokenInfo.email).trim().toLowerCase();
+    const verifiedName = cleanText(tokenInfo.name || verifiedEmail.split('@')[0], 80);
+
+    let userRecord = findUserByIdentifier(verifiedEmail);
+    if (!userRecord) {
+      userRecord = addUser({
+        name: verifiedName,
+        phone: '',
+        email: verifiedEmail,
+        city: 'الرياض',
+        address: '',
+        deliveryNotes: '',
+        password: '',
+        authProvider: 'google',
+        emailVerified: true,
+        role: 'customer',
+        permissions: { ...EMPTY_PERMISSIONS, categoriesMode: 'none' }
+      });
+    } else if (!userRecord.emailVerified) {
+      userRecord = updateUser(userRecord.id, { emailVerified: true });
+    }
+
+    const safeUser = sanitizeUser(userRecord);
+    const token = signAuthToken(safeUser);
+    const isStaff = isStaffUser(safeUser);
+
+    res.json({
+      success: true,
+      token,
+      user: safeUser,
+      role: safeUser.role,
+      isStaff
+    });
+  } catch (err) {
+    console.error('[API] POST /auth/google error:', err);
+    res.status(500).json({ success: false, message: 'تعذر إتمام الدخول عبر Google' });
+  }
+});
+
 app.post('/api/auth/login', (req, res) => {
   try {
     const { identifier, password } = req.body;
@@ -946,7 +1184,7 @@ app.post('/api/auth/login', (req, res) => {
 
 app.post('/api/auth/register', (req, res) => {
   try {
-    const { name, phone, email, city, address, deliveryNotes, password } = req.body;
+    const { name, phone, email, city, address, deliveryNotes, password, otpCode } = req.body;
     const cleanName = cleanText(name, 80);
     const cleanPhone = cleanText(phone, 20);
     const cleanEmail = cleanText(email, 100).toLowerCase();
@@ -960,6 +1198,17 @@ app.post('/api/auth/register', (req, res) => {
     }
     if (cleanPass.length < 4 || cleanPass.length > 64) {
       return res.status(400).json({ success: false, message: 'كلمة المرور يجب أن تكون بين 4 و 64 خانة' });
+    }
+
+    // Enforce verified email ownership when SMTP OTP verification is configured
+    if (isSmtpConfigured) {
+      if (!cleanEmail || !isStrictEmail(cleanEmail)) {
+        return res.status(400).json({ success: false, message: 'البريد الإلكتروني الصحيح مطلوب للتحقق من ملكيته' });
+      }
+      const otpCheck = verifyStoredEmailOtp(cleanEmail, otpCode);
+      if (!otpCheck.valid) {
+        return res.status(400).json({ success: false, message: otpCheck.message });
+      }
     }
 
     const existing = findUserByIdentifier(cleanPhone) || (cleanEmail && findUserByIdentifier(cleanEmail));
@@ -976,6 +1225,7 @@ app.post('/api/auth/register', (req, res) => {
       address: cleanText(address, 250),
       deliveryNotes: cleanText(deliveryNotes, 200),
       password: cleanPass,
+      emailVerified: Boolean(isSmtpConfigured && cleanEmail),
       role: 'customer',
       permissions: { ...EMPTY_PERMISSIONS, categoriesMode: 'none' }
     });

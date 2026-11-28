@@ -24,6 +24,9 @@ export default function AccountView({
   currentUser = null,
   onLogin = () => ({ success: false, message: 'دخول غير متاح حالياً' }),
   onRegister = () => ({ success: false, message: 'التسجيل غير متاح حالياً' }),
+  onSendEmailOtp = null,
+  onGoogleLogin = null,
+  authProviders = { emailOtpEnabled: false, googleEnabled: false, googleClientId: '' },
   onUpdateProfile = () => {},
   onLogout = () => {},
   onNavigateHome = () => {},
@@ -59,9 +62,75 @@ export default function AccountView({
     address: '',
     deliveryNotes: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    otpCode: ''
   });
   const [registerError, setRegisterError] = useState('');
+  const [otpSentEmail, setOtpSentEmail] = useState('');
+  const [otpStatusMsg, setOtpStatusMsg] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const googleBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const id = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [otpCooldown]);
+
+  // Load Google Identity Services button when configured on backend
+  useEffect(() => {
+    if (currentUser || !authProviders?.googleEnabled || !authProviders?.googleClientId || typeof onGoogleLogin !== 'function') {
+      return;
+    }
+
+    let cancelled = false;
+    const renderGoogleBtn = () => {
+      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: authProviders.googleClientId,
+        callback: async (response) => {
+          if (!response?.credential) return;
+          setIsSubmitting(true);
+          setLoginError('');
+          setRegisterError('');
+          const res = await onGoogleLogin(response.credential);
+          setIsSubmitting(false);
+          if (res && !res.success) {
+            setLoginError(res.message || 'تعذر تسجيل الدخول عبر Google');
+          }
+        }
+      });
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        locale: 'ar'
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      renderGoogleBtn();
+    } else {
+      const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+      if (existingScript) {
+        existingScript.addEventListener('load', renderGoogleBtn);
+      } else {
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        script.onload = renderGoogleBtn;
+        document.head.appendChild(script);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, authProviders?.googleEnabled, authProviders?.googleClientId, authMode, onGoogleLogin]);
 
   // Dashboard active sub-tab for logged-in user: 'orders' | 'profile' | 'wishlist'
   const [activeTab, setActiveTab] = useState('orders');
@@ -157,6 +226,18 @@ export default function AccountView({
       return;
     }
 
+    if (authProviders?.emailOtpEnabled) {
+      if (!cleanEmail || !validateEmail(cleanEmail)) {
+        setRegisterError('يرجى إدخال بريد إلكتروني صحيح لتأكيد ملكيته بالرمز الرقمي');
+        return;
+      }
+      const cleanOtp = sanitizeString(registerData.otpCode, 6);
+      if (!/^\d{6}$/.test(cleanOtp)) {
+        setRegisterError('يرجى طلب وإدخال رمز التحقق المكون من 6 أرقام المرسل لبريدك');
+        return;
+      }
+    }
+
     if (cleanPass.length < 4) {
       setRegisterError('كلمة المرور يجب أن لا تقل عن 4 خانات');
       return;
@@ -177,7 +258,8 @@ export default function AccountView({
         city: cleanCity || 'الرياض',
         address: cleanAddress,
         deliveryNotes: cleanNotes,
-        password: cleanPass
+        password: cleanPass,
+        otpCode: sanitizeString(registerData.otpCode, 6)
       };
 
       const result = await onRegister(payload);
@@ -189,6 +271,29 @@ export default function AccountView({
     } catch (err) {
       setIsSubmitting(false);
       setRegisterError(err?.message || 'حدث خطأ غير متوقع أثناء التسجيل. يرجى المحاولة لاحقاً.');
+    }
+  };
+
+  const handleRequestEmailOtp = async () => {
+    setRegisterError('');
+    setOtpStatusMsg('');
+    const cleanEmail = sanitizeString(registerData.email, 100).toLowerCase();
+    if (!cleanEmail || !validateEmail(cleanEmail)) {
+      setRegisterError('يرجى إدخال بريد إلكتروني صحيح أولاً لإرسال رمز التحقق');
+      return;
+    }
+    if (typeof onSendEmailOtp !== 'function') return;
+
+    setOtpSending(true);
+    const res = await onSendEmailOtp(cleanEmail);
+    setOtpSending(false);
+
+    if (res?.success) {
+      setOtpSentEmail(cleanEmail);
+      setOtpCooldown(60);
+      setOtpStatusMsg(res.message || 'تم إرسال رمز التحقق إلى بريدك الإلكتروني');
+    } else {
+      setRegisterError(res?.message || 'تعذر إرسال رمز التحقق حالياً');
     }
   };
 
@@ -362,6 +467,20 @@ export default function AccountView({
             </button>
           </div>
 
+          {/* Google OAuth Button (Only rendered when GOOGLE_CLIENT_ID is active on server) */}
+          {authProviders?.googleEnabled && authProviders?.googleClientId && (
+            <div className="space-y-3 pt-1">
+              <div className="flex justify-center" ref={googleBtnRef} />
+              <div className="relative flex items-center justify-center">
+                <div className="border-t border-slate-200 w-full" />
+                <span className="bg-white px-3 text-[11px] font-bold text-slate-400 shrink-0">
+                  أو باستخدام البريد والجوال
+                </span>
+                <div className="border-t border-slate-200 w-full" />
+              </div>
+            </div>
+          )}
+
           {/* ===================== TAB 1: LOGIN FORM ===================== */}
           {authMode === 'login' && (
             <form onSubmit={handleLoginSubmit} className="space-y-4 pt-2">
@@ -476,18 +595,41 @@ export default function AccountView({
                 {/* Email */}
                 <div className="space-y-1.5">
                   <label htmlFor="reg-email" className="block text-xs font-bold text-slate-700">
-                    البريد الإلكتروني (اختياري)
+                    {authProviders?.emailOtpEnabled ? 'البريد الإلكتروني (للتأكيد برمز التحقق) *' : 'البريد الإلكتروني (اختياري)'}
                   </label>
-                  <input
-                    id="reg-email"
-                    type="email"
-                    maxLength={100}
-                    placeholder="sarah@example.com"
-                    value={registerData.email}
-                    onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
-                    dir="ltr"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      id="reg-email"
+                      type="email"
+                      required={Boolean(authProviders?.emailOtpEnabled)}
+                      maxLength={100}
+                      placeholder="name@example.com"
+                      value={registerData.email}
+                      onChange={(e) => {
+                        setRegisterData({ ...registerData, email: e.target.value, otpCode: '' });
+                        if (otpStatusMsg) setOtpStatusMsg('');
+                        if (otpSentEmail) setOtpSentEmail('');
+                      }}
+                      className="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+                      dir="ltr"
+                    />
+                    {authProviders?.emailOtpEnabled && (
+                      <button
+                        type="button"
+                        onClick={handleRequestEmailOtp}
+                        disabled={otpSending || otpCooldown > 0}
+                        className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold px-3 rounded-2xl transition-all disabled:opacity-50"
+                      >
+                        {otpSending
+                          ? 'إرسال...'
+                          : otpCooldown > 0
+                            ? `${otpCooldown}ث`
+                            : otpSentEmail
+                              ? 'إعادة إرسال'
+                              : 'إرسال الرمز'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* City */}
@@ -507,6 +649,41 @@ export default function AccountView({
                   </select>
                 </div>
               </div>
+
+              {/* 6-Digit Email OTP Input when SMTP verification is active */}
+              {authProviders?.emailOtpEnabled && (
+                <div className="bg-pink-50/70 border border-pink-200/80 rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="reg-otp" className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-[#DF7E93]" />
+                      <span>رمز التحقق الرقمي المرسل لبريدك (6 أرقام) *</span>
+                    </label>
+                  </div>
+                  <input
+                    id="reg-otp"
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    maxLength={6}
+                    dir="ltr"
+                    placeholder="000000"
+                    value={registerData.otpCode}
+                    onChange={(e) =>
+                      setRegisterData({
+                        ...registerData,
+                        otpCode: e.target.value.replace(/[^0-9]/g, '').slice(0, 6)
+                      })
+                    }
+                    className="w-full bg-white border border-pink-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-4 text-center text-base font-black tracking-[0.4em] outline-none font-mono"
+                  />
+                  {otpStatusMsg && (
+                    <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{otpStatusMsg}</span>
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Detailed Delivery Address */}
               <div className="space-y-1.5">

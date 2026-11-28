@@ -232,6 +232,24 @@ export const api = {
   setAuthToken,
   clearAuthToken,
 
+  async getAuthProviders() {
+    return request('/auth/providers');
+  },
+
+  async sendEmailOtp(email) {
+    return request('/auth/send-otp', {
+      method: 'POST',
+      body: { email }
+    });
+  },
+
+  async loginWithGoogle(credential) {
+    return request('/auth/google', {
+      method: 'POST',
+      body: { credential }
+    });
+  },
+
   async login(identifier, password) {
     return request('/auth/login', {
       method: 'POST',
