@@ -391,7 +391,7 @@ export default function AccountView({
   // =========================================================================
   if (!currentUser) {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 animate-fadeIn">
+      <div className="auth-themed max-w-2xl mx-auto px-4 sm:px-6 py-8 animate-fadeIn">
         {/* Back to Home Button */}
         <div className="mb-4">
           <button
@@ -618,7 +618,7 @@ export default function AccountView({
                         type="button"
                         onClick={handleRequestEmailOtp}
                         disabled={otpSending || otpCooldown > 0}
-                        className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold px-3 rounded-2xl transition-all disabled:opacity-50"
+                        className="shrink-0 bg-[#DF7E93] text-white text-[11px] font-bold px-3 rounded-2xl transition-all disabled:opacity-50"
                       >
                         {otpSending
                           ? 'إرسال...'

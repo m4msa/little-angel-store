@@ -4,18 +4,65 @@
 
 :root {
   color-scheme: light dark;
+
+  /* Active viewport fallbacks */
+  --active-page-bg: #FDF1F4;
+  --active-page-text: #0F172A;
+
+  /* Storefront defaults */
+  --store-header-bg: #DF7E93;
+  --store-secondary: #E88E9F;
+  --store-header-text: #FFFFFF;
+  --store-announcement-bg: #C9667D;
+  --store-announcement-text: #FFFFFF;
+  --store-subheader-bg: #FFFFFF;
+  --store-subheader-text: #334155;
+  --store-sidebar-bg: #FFFFFF;
+  --store-sidebar-text: #1E293B;
+  --store-bg: #FDF1F4;
+  --store-card-bg: #FFFFFF;
+  --store-alt-bg: #F8FAFC;
+  --store-border: #FCE7F3;
+  --store-button-bg: #DF7E93;
+  --store-button-text: #FFFFFF;
+  --store-text-primary: #0F172A;
+  --store-text-secondary: #64748B;
+  --store-accent: #DF7E93;
+  --store-mobilenav-bg: #DF7E93;
+  --store-mobilenav-text: #FFFFFF;
+  --store-footer-bg: #FCECEF;
+  --store-footer-text: #334155;
+
+  /* Auth defaults */
+  --auth-page-bg: #FDF1F4;
+  --auth-card-bg: #FFFFFF;
+  --auth-input-bg: #F8FAFC;
+  --auth-text: #0F172A;
+  --auth-subtext: #64748B;
+  --auth-button-bg: #DF7E93;
+  --auth-button-text: #FFFFFF;
+
+  /* Admin defaults */
+  --admin-bg: #F8FAFC;
+  --admin-card-bg: #FFFFFF;
+  --admin-input-bg: #F8FAFC;
+  --admin-border: #E2E8F0;
+  --admin-text: #0F172A;
+  --admin-subtext: #64748B;
+  --admin-accent: #DF7E93;
+  --admin-accent-text: #FFFFFF;
 }
 
 @layer base {
   *, ::before, ::after {
     box-sizing: border-box;
   }
-  
+
   html, body, #root {
-    @apply font-cairo text-slate-800 antialiased;
-    background: linear-gradient(0deg, #FDF1F4, #FDF1F4) !important;
-    background-color: #FDF1F4 !important;
-    color: #1e293b !important;
+    @apply font-cairo antialiased;
+    background: var(--active-page-bg, #FDF1F4) !important;
+    background-color: var(--active-page-bg, #FDF1F4) !important;
+    color: var(--active-page-text, #0F172A) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
     max-width: 100vw !important;
@@ -26,16 +73,214 @@
   }
 }
 
-/* Prevent Samsung Internet and mobile browsers from auto-inverting colors */
+/* Prevent Samsung Internet and mobile browsers from auto-inverting custom theme colors */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: light dark !important;
   }
-  html, body, #root, #root > div, main {
-    background: linear-gradient(0deg, #FDF1F4, #FDF1F4) !important;
-    background-color: #FDF1F4 !important;
-    color: #1e293b !important;
+  html, body, #root {
+    background: var(--active-page-bg, #FDF1F4) !important;
+    background-color: var(--active-page-bg, #FDF1F4) !important;
+    color: var(--active-page-text, #0F172A) !important;
   }
+}
+
+/* =========================================================================
+   UNIFIED SCOPED THEME ENGINE (Storefront + Auth/Login + Admin Panel 100%)
+   ========================================================================= */
+
+.storefront-themed {
+  --s-bg: var(--store-bg);
+  --s-card: var(--store-card-bg);
+  --s-alt: var(--store-alt-bg);
+  --s-border: var(--store-border);
+  --s-btn: var(--store-button-bg);
+  --s-btn-text: var(--store-button-text);
+  --s-text: var(--store-text-primary);
+  --s-subtext: var(--store-text-secondary);
+  --s-accent: var(--store-accent);
+  background: var(--s-bg) !important;
+  background-color: var(--s-bg) !important;
+  color: var(--s-text);
+}
+
+.storefront-themed .storefront-sidebar {
+  --s-bg: var(--store-sidebar-bg);
+  --s-card: var(--store-sidebar-bg);
+  --s-alt: color-mix(in srgb, var(--store-sidebar-text) 7%, var(--store-sidebar-bg));
+  --s-text: var(--store-sidebar-text);
+  --s-subtext: color-mix(in srgb, var(--store-sidebar-text) 72%, var(--store-sidebar-bg));
+  background-color: var(--store-sidebar-bg) !important;
+  color: var(--store-sidebar-text) !important;
+}
+
+.storefront-themed .storefront-subheader {
+  --s-card: var(--store-subheader-bg);
+  --s-text: var(--store-subheader-text);
+  --s-subtext: var(--store-subheader-text);
+  background-color: var(--store-subheader-bg) !important;
+  color: var(--store-subheader-text) !important;
+}
+
+.storefront-themed .storefront-header {
+  background: linear-gradient(to right, var(--store-header-bg), var(--store-secondary), var(--store-header-bg)) !important;
+  color: var(--store-header-text) !important;
+  border-color: color-mix(in srgb, var(--store-header-text) 25%, transparent) !important;
+}
+
+.storefront-themed .storefront-header :is(h1, h2, p, span, a, button, svg):not(.storefront-announcement):not(.storefront-announcement *):not(.storefront-header-badge):not(.storefront-header-badge *):not(.storefront-search-box):not(.storefront-search-box *) {
+  color: var(--store-header-text) !important;
+}
+
+.storefront-themed .storefront-header .storefront-search-box + svg {
+  color: var(--store-text-secondary) !important;
+}
+
+.storefront-themed .storefront-header .storefront-header-badge,
+.storefront-themed .storefront-header .storefront-header-badge * {
+  color: var(--store-header-bg) !important;
+}
+
+.storefront-themed .storefront-header .storefront-header-badge {
+  background-color: var(--store-header-text) !important;
+}
+
+.storefront-themed .storefront-header .storefront-announcement {
+  background-color: var(--store-announcement-bg) !important;
+  color: var(--store-announcement-text) !important;
+  border-color: color-mix(in srgb, var(--store-announcement-text) 20%, transparent) !important;
+}
+
+.storefront-themed .storefront-header .storefront-announcement * {
+  color: var(--store-announcement-text) !important;
+}
+
+.storefront-themed .storefront-header .storefront-search-box {
+  background-color: var(--store-card-bg) !important;
+  color: var(--store-text-primary) !important;
+  border-color: var(--store-border) !important;
+}
+
+.storefront-themed .storefront-mobilenav {
+  background: linear-gradient(to right, var(--store-mobilenav-bg), var(--store-secondary), var(--store-mobilenav-bg)) !important;
+  color: var(--store-mobilenav-text) !important;
+}
+
+.storefront-themed .storefront-mobilenav .storefront-mobilenav-active {
+  background-color: var(--store-mobilenav-text) !important;
+  color: var(--store-mobilenav-bg) !important;
+}
+
+.storefront-themed .storefront-footer {
+  --s-bg: var(--store-footer-bg);
+  --s-card: var(--store-footer-bg);
+  --s-text: var(--store-footer-text);
+  --s-subtext: color-mix(in srgb, var(--store-footer-text) 78%, var(--store-footer-bg));
+  background-color: var(--store-footer-bg) !important;
+  color: var(--store-footer-text) !important;
+}
+
+.auth-themed {
+  --s-bg: var(--auth-page-bg);
+  --s-card: var(--auth-card-bg);
+  --s-alt: var(--auth-input-bg);
+  --s-border: var(--store-border);
+  --s-btn: var(--auth-button-bg);
+  --s-btn-text: var(--auth-button-text);
+  --s-text: var(--auth-text);
+  --s-subtext: var(--auth-subtext);
+  --s-accent: var(--auth-button-bg);
+  background: var(--s-bg) !important;
+  background-image: none !important;
+  background-color: var(--s-bg) !important;
+  color: var(--s-text);
+}
+
+.admin-themed {
+  --s-bg: var(--admin-bg);
+  --s-card: var(--admin-card-bg);
+  --s-alt: var(--admin-input-bg);
+  --s-border: var(--admin-border);
+  --s-btn: var(--admin-accent);
+  --s-btn-text: var(--admin-accent-text);
+  --s-text: var(--admin-text);
+  --s-subtext: var(--admin-subtext);
+  --s-accent: var(--admin-accent);
+  background: var(--s-bg) !important;
+  background-color: var(--s-bg) !important;
+  color: var(--s-text);
+}
+
+/* Page Backgrounds within scopes */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#FDF1F4\], .bg-\[\#FCECEF\], .bg-\[\#FCECEF\]\/90):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
+  background-color: var(--s-bg) !important;
+  background-image: none !important;
+}
+
+/* Solid Cards & Containers within scopes */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-white, .bg-white\/95, .bg-white\/90):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not([style*="background"]) {
+  background-color: var(--s-card) !important;
+}
+
+/* Secondary / Input / Alt Surfaces */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-slate-50, .bg-slate-50\/80, .bg-slate-50\/90, .bg-slate-50\/70, .bg-slate-100, .bg-slate-100\/70):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
+  background-color: var(--s-alt) !important;
+}
+
+/* Soft Tinted Accent Badges / Highlights */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-pink-50, .bg-pink-50\/40, .bg-pink-50\/60, .bg-pink-50\/70, .bg-pink-50\/80, .bg-pink-100, .bg-pink-100\/70, .bg-pink-100\/80, .bg-brand-50, .bg-brand-50\/50, .bg-brand-50\/70, .bg-brand-100):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
+  background-color: color-mix(in srgb, var(--s-accent) 12%, var(--s-card)) !important;
+}
+
+/* Primary Buttons & Brand Solid Elements */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#DF7E93\], .bg-brand-500, .bg-brand-600, .bg-brand-700, .from-\[\#DF7E93\]):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header):not(.storefront-mobilenav):not([style*="background"]) {
+  background-color: var(--s-btn) !important;
+  background-image: none !important;
+  color: var(--s-btn-text) !important;
+}
+
+/* Selected dark pills (sizes / swatches label / tabs) inside themed scopes */
+:is(.storefront-themed, .admin-themed) :is(button.bg-slate-900.border-slate-900, button.bg-slate-900.text-white):not(.theme-exempt):not(.theme-exempt *) {
+  background-color: var(--s-btn) !important;
+  border-color: var(--s-btn) !important;
+  color: var(--s-btn-text) !important;
+}
+
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#DF7E93\], .bg-brand-500, .bg-brand-600, .bg-brand-700, .from-\[\#DF7E93\]):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header):not(.storefront-mobilenav):hover {
+  filter: brightness(0.94);
+}
+
+/* Primary & Secondary Typography */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *):not(.bg-brand-500 *) {
+  color: var(--s-text) !important;
+}
+
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-600, .text-slate-500, .text-slate-400):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *) {
+  color: var(--s-subtext) !important;
+}
+
+/* Accent Typography & Icons */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-\[\#DF7E93\], .text-\[\#8F2338\], .text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-pink-600, .text-pink-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-mobilenav *) {
+  color: var(--s-accent) !important;
+}
+
+:is(.storefront-themed, .auth-themed, .admin-themed) .fill-\[\#DF7E93\]:not(.theme-exempt):not(.theme-exempt *) {
+  fill: var(--s-accent) !important;
+}
+
+/* Dynamic Theme Borders & Dividers */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.border-pink-100, .border-pink-200, .border-pink-200\/60, .border-pink-200\/70, .border-pink-200\/80, .border-pink-200\/90, .border-pink-100\/80, .border-pink-100\/90, .border-slate-100, .border-slate-200, .border-slate-200\/80, .border-slate-200\/90):not(.theme-exempt):not(.theme-exempt *) {
+  border-color: var(--s-border) !important;
+}
+
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.border-\[\#DF7E93\], .border-brand-300, .border-brand-500, .focus\:border-\[\#DF7E93\]:focus, .focus\:border-brand-500:focus):not(.theme-exempt):not(.theme-exempt *) {
+  border-color: var(--s-accent) !important;
+}
+
+/* Inputs, Selects & Textareas inside themed scopes */
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *) {
+  color: var(--s-text);
+  border-color: var(--s-border);
 }
 
 @keyframes fadeIn {

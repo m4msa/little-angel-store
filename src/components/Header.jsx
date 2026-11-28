@@ -35,12 +35,7 @@ export default function Header({
 
   return (
     <header 
-      className="fixed top-0 inset-x-0 z-50 bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] text-white backdrop-blur-md border-b border-pink-300/50 shadow-md transition-all w-full"
-      style={{
-        background: storeSettings?.primaryColor && storeSettings?.secondaryColor
-          ? `linear-gradient(to right, ${storeSettings.primaryColor}, ${storeSettings.secondaryColor}, ${storeSettings.primaryColor})`
-          : undefined
-      }}
+      className="storefront-header fixed top-0 inset-x-0 z-50 bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] text-white backdrop-blur-md border-b border-pink-300/50 shadow-md transition-all w-full"
     >
       <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8">
         
@@ -98,7 +93,7 @@ export default function Header({
             >
               <Heart className="w-5 h-5 text-white" />
               {wishlistCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-white text-[#DF7E93] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#DF7E93] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                   {wishlistCount}
                 </span>
               )}
@@ -114,7 +109,7 @@ export default function Header({
             >
               <ShoppingBag className="w-5 h-5 text-white" />
               {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-white text-[#DF7E93] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                <span className="storefront-header-badge absolute -top-1 -right-1 bg-white text-[#DF7E93] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                   {cartCount}
                 </span>
               )}
@@ -142,7 +137,7 @@ export default function Header({
               onClick={handleToggleSearch}
               className={`p-2 sm:p-2.5 rounded-2xl border transition-all active:scale-95 flex items-center justify-center shadow-xs backdrop-blur-xs ${
                 searchOpen || searchTerm
-                  ? 'bg-white text-[#DF7E93] border-white shadow-sm'
+                  ? 'storefront-header-badge bg-white text-[#DF7E93] border-white shadow-sm'
                   : 'bg-white/20 hover:bg-white/30 text-white border-white/30'
               }`}
               title="البحث عن منتج"
@@ -165,7 +160,7 @@ export default function Header({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 autoFocus
-                className="w-full bg-white text-slate-800 border border-pink-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-pink-300 transition-all shadow-md text-right placeholder-pink-300"
+                className="storefront-search-box w-full bg-white text-slate-800 border border-pink-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-pink-300 transition-all shadow-md text-right placeholder-pink-300"
               />
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-pink-400" />
               {searchTerm && (
@@ -183,8 +178,8 @@ export default function Header({
 
       </div>
 
-      {/* Pink Welcome / Announcement Bar */}
-      <div className="bg-black/10 text-white text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium flex items-center justify-center gap-2 border-t border-white/15">
+      {/* Welcome / Announcement Bar */}
+      <div className="storefront-announcement bg-black/10 text-white text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium flex items-center justify-center gap-2 border-t border-white/15">
         <Sparkles className="w-3.5 h-3.5 text-yellow-200 shrink-0" />
         <span className="truncate">
           {storeSettings?.announcementText || 'شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%'}

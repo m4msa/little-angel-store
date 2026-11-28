@@ -199,14 +199,60 @@ const DEFAULT_USERS = [
 
 const DEFAULT_SETTINGS = {
   storeName: 'الملاك الصغير',
+  storeSubtitle: 'Little Angel Store',
   storeSlogan: 'عالم الأناقة والفخامة لمولودك الصغير',
   storeDescription: 'متجر سعودي رائد متخصص في أرقى مستلزمات واستقبال المواليد والتطريز الفاخر بالاسم حسب الطلب.',
   whatsappNumber: '967775302137',
+  displayPhoneNumber: '+967 775 302 137',
+  instagramUrl: 'https://instagram.com',
+  tiktokUrl: 'https://tiktok.com',
+  snapchatUrl: 'https://snapchat.com',
   brandColor: '#DF7E93',
   brandColorHover: '#d06a80',
+  primaryColor: '#DF7E93',
+  secondaryColor: '#E88E9F',
+  headerBgColor: '#DF7E93',
+  headerTextColor: '#FFFFFF',
+  announcementBgColor: '#C9667D',
+  announcementTextColor: '#FFFFFF',
+  subHeaderBgColor: '#FFFFFF',
+  subHeaderTextColor: '#334155',
+  sidebarBgColor: '#FFFFFF',
+  sidebarTextColor: '#1E293B',
+  storeBgColor: '#FDF1F4',
+  cardBgColor: '#FFFFFF',
+  surfaceAltBgColor: '#F8FAFC',
+  borderColor: '#FCE7F3',
+  buttonBgColor: '#DF7E93',
+  buttonTextColor: '#FFFFFF',
+  textPrimaryColor: '#0F172A',
+  textSecondaryColor: '#64748B',
+  accentColor: '#DF7E93',
+  mobileNavBgColor: '#DF7E93',
+  mobileNavTextColor: '#FFFFFF',
+  footerBgColor: '#FCECEF',
+  footerTextColor: '#334155',
+  authPageBgColor: '#FDF1F4',
+  authCardBgColor: '#FFFFFF',
+  authInputBgColor: '#F8FAFC',
+  authTextColor: '#0F172A',
+  authSubTextColor: '#64748B',
+  authButtonBgColor: '#DF7E93',
+  authButtonTextColor: '#FFFFFF',
+  adminBgColor: '#F8FAFC',
+  adminCardBgColor: '#FFFFFF',
+  adminInputBgColor: '#F8FAFC',
+  adminBorderColor: '#E2E8F0',
+  adminTextColor: '#0F172A',
+  adminSubTextColor: '#64748B',
+  adminAccentColor: '#DF7E93',
+  adminAccentTextColor: '#FFFFFF',
   logoUrl: '',
   announcementText: '✨ شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%',
+  couponCode: 'FIRST10',
+  couponDiscountPercent: 10,
   shippingFee: 25,
+  standardShippingFee: 25,
   freeShippingThreshold: 299,
   enableCustomNameEmbroidery: true,
   taxRatePercent: 15,
@@ -655,13 +701,17 @@ export function deleteUser(id) {
 // ---------------- SETTINGS ----------------
 export function getSettings() {
   const db = loadDb();
-  return db.settings || DEFAULT_SETTINGS;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...(db.settings || {})
+  };
 }
 
 export function updateSettings(updates) {
   const db = loadDb();
   db.settings = {
-    ...(db.settings || DEFAULT_SETTINGS),
+    ...DEFAULT_SETTINGS,
+    ...(db.settings || {}),
     ...updates
   };
   saveDb(db);

@@ -14,7 +14,7 @@ export default function MobileBottomNav({
   return (
     <nav 
       aria-label="قائمة التنقل الرئيسية"
-      className="md:hidden fixed bottom-0 inset-x-0 z-50 w-full py-2 px-3 bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] text-white backdrop-blur-md border-t border-pink-300/50 shadow-[0_-4px_25px_rgba(223,126,147,0.35)] transition-all duration-300"
+      className="storefront-mobilenav md:hidden fixed bottom-0 inset-x-0 z-50 w-full py-2 px-3 bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] text-white backdrop-blur-md border-t border-pink-300/50 shadow-[0_-4px_25px_rgba(223,126,147,0.35)] transition-all duration-300"
     >
       <div className="max-w-4xl mx-auto flex items-center justify-around">
         

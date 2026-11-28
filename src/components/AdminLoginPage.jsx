@@ -119,7 +119,7 @@ export default function AdminLoginPage({
   const isLockedOut = lockoutRemaining > 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FDF1F4] via-[#FCE8EB] to-[#F8D5DB] flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-white">
+    <div className="auth-themed min-h-screen bg-gradient-to-br from-[#FDF1F4] via-[#FCE8EB] to-[#F8D5DB] flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-white">
       {/* Return to Store Button */}
       <div className="w-full max-w-md mb-4 flex justify-between items-center text-xs">
         <button

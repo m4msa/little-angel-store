@@ -3,7 +3,7 @@ import { Tag, Sparkles } from 'lucide-react';
 
 export default function QuickNavSubHeader({ categories, activeCategory, onSelectCategory }) {
   return (
-    <div className="sticky top-[64px] sm:top-[80px] z-30 bg-white/95 backdrop-blur-md border-b border-pink-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] w-full overflow-hidden transition-all">
+    <div className="storefront-subheader sticky top-[64px] sm:top-[80px] z-30 bg-white/95 backdrop-blur-md border-b border-pink-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] w-full overflow-hidden transition-all">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto py-2.5 scrollbar-none">
           

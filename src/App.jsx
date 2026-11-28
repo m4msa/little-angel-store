@@ -30,6 +30,7 @@ import {
   canAccessSettingsTab,
   ROLE_PRESETS
 } from './utils/permissionRules';
+import { DEFAULT_THEME_COLORS, applyThemeCssVars } from './utils/themeColors';
 import api from './services/api';
 
 // ── Lazy-loaded heavy chunks ─────────────────────────────────────────────────
@@ -140,8 +141,7 @@ export default function App() {
     storeSubtitle: 'Little Angel Store',
     storeDescription: 'متجر سعودي رائد يوفر أرقى مستلزمات المواليد والأمهات، متخصص في أطقم الاستقبال الملكية المطرزة حسب الطلب، والمهادات والسرائر الآمنة لنمنح صغيرك بداية حياة مفعمة بالحب والأناقة.',
     logoUrl: '/logo.png',
-    primaryColor: '#DF7E93',
-    secondaryColor: '#E88E9F',
+    ...DEFAULT_THEME_COLORS,
     announcementText: 'شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%',
     couponCode: 'FIRST10',
     couponDiscountPercent: 10,
@@ -291,18 +291,7 @@ export default function App() {
     return () => { isMounted = false; };
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem('angel_store_settings', JSON.stringify(storeSettings));
-    if (storeSettings.storeName) {
-      document.title = `${storeSettings.storeName} | ${storeSettings.storeSubtitle || 'متجر المواليد الفاخر'}`;
-    }
-    if (storeSettings.primaryColor) {
-      document.documentElement.style.setProperty('--brand-primary', storeSettings.primaryColor);
-    }
-    if (storeSettings.secondaryColor) {
-      document.documentElement.style.setProperty('--brand-secondary', storeSettings.secondaryColor);
-    }
-  }, [storeSettings]);
+  // Store settings side effects moved below isAdminLoggedIn declaration to prevent TDZ
 
   // Users list is ONLY populated from authenticated backend when currentUser has user-management permission
   const [usersList, setUsersList] = useState([]);
@@ -386,6 +375,18 @@ export default function App() {
       sessionStorage.removeItem('angel_admin_logged');
     }
   }, [currentUser]);
+
+  useLayoutEffect(() => {
+    localStorage.setItem('angel_store_settings', JSON.stringify(storeSettings));
+    if (storeSettings.storeName) {
+      document.title = `${storeSettings.storeName} | ${storeSettings.storeSubtitle || 'متجر المواليد الفاخر'}`;
+    }
+    const activeThemeScope =
+      currentRoute === 'admin'
+        ? (isAdminLoggedIn ? 'admin' : 'auth')
+        : 'storefront';
+    applyThemeCssVars(storeSettings, activeThemeScope);
+  }, [storeSettings, currentRoute, isAdminLoggedIn]);
 
   // Synchronize currentUser with usersList whenever usersList changes (0ms instant reactivity)
   useEffect(() => {
@@ -519,6 +520,17 @@ export default function App() {
                 }
               } catch (e) {}
             }
+            if (data.type === 'SETTINGS_UPDATED') {
+              try {
+                const freshSettings = await api.getSettings();
+                if (freshSettings && typeof freshSettings === 'object') {
+                  setStoreSettings(prev => {
+                    const merged = { ...defaultStoreSettings, ...prev, ...freshSettings };
+                    return JSON.stringify(merged) !== JSON.stringify(prev) ? merged : prev;
+                  });
+                }
+              } catch (e) {}
+            }
           } catch (e) {}
         };
         evtSource.onerror = () => {};
@@ -530,15 +542,22 @@ export default function App() {
     // Periodic sync every 4 seconds (only accesses protected endpoints if user has an active token)
     pollInterval = setInterval(async () => {
       try {
-        const [freshProducts, freshReviews] = await Promise.all([
+        const [freshProducts, freshReviews, freshSettings] = await Promise.all([
           api.getProducts().catch(() => null),
-          api.getReviews().catch(() => null)
+          api.getReviews().catch(() => null),
+          api.getSettings().catch(() => null)
         ]);
         if (Array.isArray(freshProducts) && freshProducts.length > 0) {
           setProducts(prev => JSON.stringify(freshProducts) !== JSON.stringify(prev) ? freshProducts : prev);
         }
         if (Array.isArray(freshReviews)) {
           setReviewsList(prev => JSON.stringify(freshReviews) !== JSON.stringify(prev) ? freshReviews : prev);
+        }
+        if (freshSettings && typeof freshSettings === 'object') {
+          setStoreSettings(prev => {
+            const merged = { ...defaultStoreSettings, ...prev, ...freshSettings };
+            return JSON.stringify(merged) !== JSON.stringify(prev) ? merged : prev;
+          });
         }
 
         if (api.getAuthToken()) {
@@ -1593,7 +1612,7 @@ export default function App() {
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-800 selection:bg-brand-500 selection:text-white">
+      <div className="min-h-screen admin-themed bg-slate-50 text-slate-800 selection:bg-brand-500 selection:text-white">
         <ErrorBoundary onReset={() => window.location.reload()}>
           <Suspense fallback={<div className="flex items-center justify-center min-h-screen"><div className="animate-spin rounded-full h-12 w-12 border-4 border-brand-300 border-t-brand-600"/></div>}>
           <AdminPanel
@@ -1640,8 +1659,7 @@ export default function App() {
   // Regular Storefront View
   return (
     <div 
-      className="min-h-screen flex flex-col bg-[#FDF1F4] text-slate-800 relative w-full overflow-x-hidden selection:bg-brand-500 selection:text-white"
-      style={{ background: 'linear-gradient(0deg, #FDF1F4, #FDF1F4)' }}
+      className="min-h-screen flex flex-col storefront-themed bg-[#FDF1F4] text-slate-800 relative w-full overflow-x-hidden selection:bg-brand-500 selection:text-white"
     >
       
       {/* Tefly Frhaty Style Splash Screen / Transition Screen with Store Logo */}
@@ -1714,6 +1732,8 @@ export default function App() {
       />
 
       <main className={`w-full flex-1 space-y-8 sm:space-y-12 pb-10 sm:pb-12 transition-all duration-300 ${
+        currentTab === 'account' && !currentUser ? 'auth-themed' : ''
+      } ${
         isSearchOpen ? 'pt-[150px] sm:pt-[172px]' : 'pt-[94px] sm:pt-[110px]'
       }`}>
         {currentTab === 'product' && selectedProduct ? (

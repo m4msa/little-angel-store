@@ -242,6 +242,22 @@ export default function InteractiveColorBox({
     }
   }, [activeTab, drawSpectrum, drawLuminance]);
 
+  // Ensure drag stops reliably even if cursor leaves canvas bounds
+  useEffect(() => {
+    const handleGlobalUp = () => {
+      setIsSpectrumDragging(false);
+      setIsLumDragging(false);
+    };
+    window.addEventListener('mouseup', handleGlobalUp);
+    window.addEventListener('touchend', handleGlobalUp);
+    window.addEventListener('touchcancel', handleGlobalUp);
+    return () => {
+      window.removeEventListener('mouseup', handleGlobalUp);
+      window.removeEventListener('touchend', handleGlobalUp);
+      window.removeEventListener('touchcancel', handleGlobalUp);
+    };
+  }, []);
+
   // Commit updated color to parent
   const commitColor = useCallback((newRgb, newHsl) => {
     setRgb(newRgb);
@@ -305,7 +321,7 @@ export default function InteractiveColorBox({
   const currentHex = rgbToHex(rgb[0], rgb[1], rgb[2]);
 
   return (
-    <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-md p-3.5 space-y-3 select-none">
+    <div data-theme-exempt="true" className="theme-exempt bg-white rounded-2xl border-2 border-slate-300 shadow-md p-3.5 space-y-3 select-none">
       
       {/* Top Windows/Office Tabs */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -350,7 +366,7 @@ export default function InteractiveColorBox({
                 طيف الألوان الكامل (مرر واضغط لاختيار أي درجة):
               </span>
               <div
-                className="relative w-full h-36 sm:h-44 rounded-xl overflow-hidden border-2 border-slate-300 cursor-crosshair shadow-inner"
+                className="relative w-full h-36 sm:h-44 rounded-xl overflow-hidden border-2 border-slate-300 cursor-crosshair shadow-inner touch-none"
                 onMouseDown={(e) => {
                   setIsSpectrumDragging(true);
                   handleSpectrumMove(e);
@@ -396,7 +412,7 @@ export default function InteractiveColorBox({
                 الإضاءة
               </span>
               <div
-                className="relative w-full h-36 sm:h-44 rounded-xl overflow-hidden border-2 border-slate-300 cursor-pointer shadow-inner"
+                className="relative w-full h-36 sm:h-44 rounded-xl overflow-hidden border-2 border-slate-300 cursor-pointer shadow-inner touch-none"
                 onMouseDown={(e) => {
                   setIsLumDragging(true);
                   handleLumMove(e);

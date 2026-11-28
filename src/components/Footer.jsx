@@ -11,7 +11,7 @@ export default function Footer({ storeSettings }) {
   const instagram = sanitizeUrl(storeSettings?.instagramUrl, 'https://instagram.com') || 'https://instagram.com';
 
   return (
-    <footer className="bg-[#FCECEF]/90 text-slate-700 pt-14 pb-28 sm:pb-32 mt-16 border-t border-pink-200/80 w-full">
+    <footer className="storefront-footer bg-[#FCECEF]/90 text-slate-700 pt-14 pb-28 sm:pb-32 mt-16 border-t border-pink-200/80 w-full">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         
         {/* Top 4-Column Grid matching Tefly & Mini Baby */}

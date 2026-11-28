@@ -1426,24 +1426,45 @@ app.put('/api/settings', requireAuth, (req, res) => {
     if (req.user.role !== 'admin' && !canAccessSettingsTab(req.user)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية تعديل إعدادات المتجر' });
     }
+    const colorKeys = [
+      'primaryColor', 'secondaryColor', 'brandColor', 'brandColorHover',
+      'headerBgColor', 'headerTextColor', 'announcementBgColor', 'announcementTextColor',
+      'subHeaderBgColor', 'subHeaderTextColor', 'sidebarBgColor', 'sidebarTextColor',
+      'storeBgColor', 'cardBgColor', 'surfaceAltBgColor', 'borderColor',
+      'buttonBgColor', 'buttonTextColor', 'textPrimaryColor', 'textSecondaryColor',
+      'accentColor', 'mobileNavBgColor', 'mobileNavTextColor', 'footerBgColor', 'footerTextColor',
+      'authPageBgColor', 'authCardBgColor', 'authInputBgColor', 'authTextColor',
+      'authSubTextColor', 'authButtonBgColor', 'authButtonTextColor',
+      'adminBgColor', 'adminCardBgColor', 'adminInputBgColor', 'adminBorderColor',
+      'adminTextColor', 'adminSubTextColor', 'adminAccentColor', 'adminAccentTextColor'
+    ];
     const allowedKeys = [
       'storeName', 'storeSubtitle', 'storeSlogan', 'storeDescription', 'logoUrl',
-      'primaryColor', 'secondaryColor', 'brandColor', 'brandColorHover',
+      ...colorKeys,
       'announcementText', 'couponCode', 'couponDiscountPercent', 'coupons',
       'shippingFee', 'standardShippingFee', 'freeShippingThreshold',
       'whatsappNumber', 'displayPhoneNumber', 'instagramUrl', 'tiktokUrl', 'snapchatUrl',
       'enableCustomNameEmbroidery', 'taxRatePercent'
     ];
     const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl']);
+    const colorKeySet = new Set(colorKeys);
     const safeSettings = {};
     for (const key of allowedKeys) {
       if (req.body[key] !== undefined) {
-        safeSettings[key] = urlKeys.has(key)
-          ? cleanSafeUrl(req.body[key])
-          : req.body[key];
+        if (urlKeys.has(key)) {
+          safeSettings[key] = cleanSafeUrl(req.body[key]);
+        } else if (colorKeySet.has(key)) {
+          const hex = String(req.body[key] || '').trim();
+          if (/^#[0-9A-Fa-f]{6}$/.test(hex) || /^#[0-9A-Fa-f]{3}$/.test(hex)) {
+            safeSettings[key] = hex.toUpperCase();
+          }
+        } else {
+          safeSettings[key] = req.body[key];
+        }
       }
     }
     const updated = updateSettings(safeSettings);
+    broadcastRealtimeEvent('SETTINGS_UPDATED', { at: Date.now() });
     res.json(updated);
   } catch (err) {
     console.error('[API] PUT /settings error:', err);
