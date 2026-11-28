@@ -294,49 +294,6 @@ export default function AdminLoginPage({
           </button>
         </form>
 
-        {/* Safe Demo Autofill button */}
-        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 text-[11px] text-slate-600 space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="font-bold text-slate-800">بيانات دخول سريعة للتجربة:</p>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isLoading || isLockedOut}
-                onClick={() => {
-                  setEmail('ama2026@gmail.com');
-                  setPassword('12345678');
-                  setError('');
-                }}
-                className="text-sky-600 hover:underline font-bold text-[10px] bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-100"
-              >
-                دخول أمجد (مسؤول شحن)
-              </button>
-              <button
-                type="button"
-                disabled={isLoading || isLockedOut}
-                onClick={() => {
-                  setEmail('msaawadi2016@gmail.com');
-                  setPassword('12345678');
-                  setError('');
-                }}
-                className="text-[#DF7E93] hover:underline font-bold text-[10px] bg-pink-50 px-2 py-0.5 rounded-lg border border-pink-100"
-              >
-                دخول المدير العام
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/50 text-[10px]">
-            <div>
-              <span className="font-bold text-slate-700 block">حساب المدير:</span>
-              <span className="font-mono text-slate-500" dir="ltr">msaawadi2016@gmail.com</span>
-            </div>
-            <div>
-              <span className="font-bold text-sky-700 block">حساب أمجد (فريق العمل):</span>
-              <span className="font-mono text-slate-500" dir="ltr">ama2026@gmail.com</span>
-            </div>
-          </div>
-        </div>
-
         {typeof onGoToCustomerLogin === 'function' && (
           <div className="text-center pt-1">
             <button

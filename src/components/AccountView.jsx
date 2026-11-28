@@ -430,47 +430,6 @@ export default function AccountView({
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
-              {/* Fast Login Autofill Hints for Testing */}
-              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginIdentifier('msaawadi2016@gmail.com');
-                    setLoginPassword('12345678');
-                    setLoginError('');
-                  }}
-                  className="text-[#DF7E93] hover:underline font-bold flex items-center gap-1"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>حساب المدير (Admin)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginIdentifier('ama2026@gmail.com');
-                    setLoginPassword('12345678');
-                    setLoginError('');
-                  }}
-                  className="text-sky-600 hover:underline font-bold flex items-center gap-1 bg-sky-50 px-2.5 py-1 rounded-xl border border-sky-100"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>حساب أمجد (مسؤول شحن)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginIdentifier('sarah@gmail.com');
-                    setLoginPassword('123');
-                    setLoginError('');
-                  }}
-                  className="text-slate-600 hover:underline font-bold flex items-center gap-1"
-                >
-                  <User className="w-3.5 h-3.5" />
-                  <span>عميل تجريبي</span>
-                </button>
-              </div>
             </form>
           )}
 
