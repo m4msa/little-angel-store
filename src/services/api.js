@@ -236,6 +236,24 @@ export const api = {
     return request('/auth/providers');
   },
 
+  async getAdminAuthConfig() {
+    return request('/admin/auth-config');
+  },
+
+  async updateAdminAuthConfig(config) {
+    return request('/admin/auth-config', {
+      method: 'PUT',
+      body: config
+    });
+  },
+
+  async testAdminAuthEmail(testEmail) {
+    return request('/admin/auth-config/test-email', {
+      method: 'POST',
+      body: { testEmail }
+    });
+  },
+
   async sendEmailOtp(email) {
     return request('/auth/send-otp', {
       method: 'POST',

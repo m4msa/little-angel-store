@@ -264,31 +264,69 @@ const otpLimiter = rateLimit({
   message: { error: 'تم إرسال عدد كبير من رموز التحقق، يرجى الانتظار قليلاً.' }
 });
 
-// Email OTP & OAuth Config
-const SMTP_USER = (process.env.SMTP_USER || '').trim();
-const SMTP_PASS = (process.env.SMTP_PASS || '').trim();
-const SMTP_HOST = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
-const SMTP_SECURE = process.env.SMTP_SECURE !== 'false';
-const SMTP_FROM_NAME = (process.env.SMTP_FROM_NAME || 'متجر الملاك الصغير').trim();
-const isSmtpConfigured = Boolean(SMTP_USER && SMTP_PASS);
-const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+// Email OTP & OAuth Config (supports .env OR Admin Panel persisted .auth_secrets.json)
+const AUTH_SECRETS_FILE = path.join(__dirname, 'data', '.auth_secrets.json');
 
-let mailTransporter = null;
+function readPersistedAuthConfig() {
+  try {
+    if (fs.existsSync(AUTH_SECRETS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(AUTH_SECRETS_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {}
+  return {};
+}
+
+function writePersistedAuthConfig(cfg) {
+  fs.mkdirSync(path.dirname(AUTH_SECRETS_FILE), { recursive: true });
+  fs.writeFileSync(AUTH_SECRETS_FILE, JSON.stringify(cfg, null, 2), { encoding: 'utf8', mode: 0o600 });
+}
+
+function getRuntimeAuthConfig() {
+  const saved = readPersistedAuthConfig();
+  const smtpUser = String(saved.smtpUser !== undefined ? saved.smtpUser : (process.env.SMTP_USER || '')).trim();
+  const smtpPass = String(saved.smtpPass !== undefined ? saved.smtpPass : (process.env.SMTP_PASS || '')).trim();
+  const smtpHost = String(saved.smtpHost || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const smtpPort = Number(saved.smtpPort || process.env.SMTP_PORT || 465);
+  const smtpSecure = saved.smtpSecure !== undefined ? Boolean(saved.smtpSecure) : (process.env.SMTP_SECURE !== 'false' && smtpPort === 465);
+  const smtpFromName = String(saved.smtpFromName || process.env.SMTP_FROM_NAME || 'متجر الملاك الصغير').trim();
+  const googleClientId = String(saved.googleClientId !== undefined ? saved.googleClientId : (process.env.GOOGLE_CLIENT_ID || '')).trim();
+  const enableEmailOtp = saved.enableEmailOtp !== undefined ? Boolean(saved.enableEmailOtp) : true;
+  const emailOtpEnabled = enableEmailOtp && Boolean(smtpUser && smtpPass);
+
+  return {
+    smtpUser,
+    smtpPass,
+    smtpHost,
+    smtpPort,
+    smtpSecure,
+    smtpFromName,
+    googleClientId,
+    enableEmailOtp,
+    emailOtpEnabled,
+    googleEnabled: Boolean(googleClientId)
+  };
+}
+
+let cachedTransporter = null;
+let cachedTransporterKey = '';
 function getMailTransporter() {
-  if (!isSmtpConfigured) return null;
-  if (!mailTransporter) {
-    mailTransporter = nodemailer.createTransport({
-      host: SMTP_HOST,
-      port: SMTP_PORT,
-      secure: SMTP_SECURE,
+  const cfg = getRuntimeAuthConfig();
+  if (!cfg.smtpUser || !cfg.smtpPass) return null;
+  const key = `${cfg.smtpHost}:${cfg.smtpPort}:${cfg.smtpSecure}:${cfg.smtpUser}:${cfg.smtpPass}`;
+  if (!cachedTransporter || cachedTransporterKey !== key) {
+    cachedTransporter = nodemailer.createTransport({
+      host: cfg.smtpHost,
+      port: cfg.smtpPort,
+      secure: cfg.smtpSecure,
       auth: {
-        user: SMTP_USER,
-        pass: SMTP_PASS
+        user: cfg.smtpUser,
+        pass: cfg.smtpPass
       }
     });
+    cachedTransporterKey = key;
   }
-  return mailTransporter;
+  return cachedTransporter;
 }
 
 // In-memory hashed OTP store (email -> { hash, salt, expiresAt, attempts, lastSentAt })
@@ -990,19 +1028,109 @@ app.delete('/api/users/:id', requireAuth, (req, res) => {
 
 // ---------------- AUTHENTICATION ----------------
 app.get('/api/auth/providers', (req, res) => {
+  const cfg = getRuntimeAuthConfig();
   res.json({
-    emailOtpEnabled: isSmtpConfigured,
-    googleEnabled: Boolean(GOOGLE_CLIENT_ID),
-    googleClientId: GOOGLE_CLIENT_ID || ''
+    emailOtpEnabled: cfg.emailOtpEnabled,
+    googleEnabled: cfg.googleEnabled,
+    googleClientId: cfg.googleClientId || ''
   });
+});
+
+app.get('/api/admin/auth-config', requireAuth, (req, res) => {
+  if (req.user.role !== 'admin' && !canAccessSettingsTab(req.user)) {
+    return res.status(403).json({ error: 'ليس لديك صلاحية عرض إعدادات التحقق والأمان' });
+  }
+  const cfg = getRuntimeAuthConfig();
+  res.json({
+    enableEmailOtp: cfg.enableEmailOtp,
+    smtpUser: cfg.smtpUser,
+    hasSmtpPass: Boolean(cfg.smtpPass),
+    smtpHost: cfg.smtpHost,
+    smtpPort: cfg.smtpPort,
+    googleClientId: cfg.googleClientId,
+    emailOtpEnabled: cfg.emailOtpEnabled,
+    googleEnabled: cfg.googleEnabled
+  });
+});
+
+app.put('/api/admin/auth-config', requireAuth, (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && !canAccessSettingsTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية تعديل إعدادات التحقق والأمان' });
+    }
+    const current = readPersistedAuthConfig();
+    const nextCfg = {
+      ...current,
+      enableEmailOtp: req.body.enableEmailOtp !== undefined ? Boolean(req.body.enableEmailOtp) : true,
+      smtpHost: cleanText(req.body.smtpHost || current.smtpHost || 'smtp.gmail.com', 120),
+      smtpPort: Math.min(65535, Math.max(1, Number(req.body.smtpPort || current.smtpPort || 465))),
+      smtpUser: cleanText(req.body.smtpUser !== undefined ? req.body.smtpUser : current.smtpUser, 120).toLowerCase(),
+      googleClientId: cleanText(req.body.googleClientId !== undefined ? req.body.googleClientId : current.googleClientId, 200)
+    };
+    if (req.body.smtpPass && String(req.body.smtpPass).trim().length > 0) {
+      nextCfg.smtpPass = String(req.body.smtpPass).trim().replace(/\s+/g, '');
+    }
+    writePersistedAuthConfig(nextCfg);
+    cachedTransporter = null;
+
+    const live = getRuntimeAuthConfig();
+    res.json({
+      success: true,
+      enableEmailOtp: live.enableEmailOtp,
+      smtpUser: live.smtpUser,
+      hasSmtpPass: Boolean(live.smtpPass),
+      smtpHost: live.smtpHost,
+      smtpPort: live.smtpPort,
+      googleClientId: live.googleClientId,
+      emailOtpEnabled: live.emailOtpEnabled,
+      googleEnabled: live.googleEnabled
+    });
+  } catch (err) {
+    console.error('[API] PUT /admin/auth-config error:', err);
+    res.status(500).json({ error: 'تعذر حفظ إعدادات التحقق والأمان' });
+  }
+});
+
+app.post('/api/admin/auth-config/test-email', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && !canAccessSettingsTab(req.user)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية اختبار البريد' });
+    }
+    const cfg = getRuntimeAuthConfig();
+    if (!cfg.smtpUser || !cfg.smtpPass) {
+      return res.status(400).json({ error: 'يرجى إدخال بريد Gmail وكلمة مرور التطبيقات وحفظها أولاً' });
+    }
+    const targetEmail = cleanText(req.body?.testEmail || req.user.email || cfg.smtpUser, 120).toLowerCase();
+    if (!isStrictEmail(targetEmail)) {
+      return res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح لاستقبال رسالة الاختبار' });
+    }
+    const transporter = getMailTransporter();
+    await transporter.verify();
+    await transporter.sendMail({
+      from: `"${cfg.smtpFromName}" <${cfg.smtpUser}>`,
+      to: targetEmail,
+      subject: 'اختبار نجاح خدمة التحقق بالبريد - متجر الملاك الصغير',
+      html: `<div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; padding: 20px; border: 1px solid #DF7E93; border-radius: 12px;">
+        <h3 style="color: #DF7E93; margin-top: 0;">تم ربط بريد المتجر بنجاح ✅</h3>
+        <p>رسائل رموز التحقق الرقمية لعملاء متجر الملاك الصغير جاهزة للعمل والإرسال الآن.</p>
+      </div>`
+    });
+    res.json({ success: true, message: `تم إرسال رسالة الاختبار بنجاح إلى ${targetEmail}` });
+  } catch (err) {
+    console.error('[API] Test email failed:', err);
+    res.status(400).json({
+      error: 'فشل الاتصال بـ Gmail: تأكد من تفعيل التحقق بخطوتين واستخدام كلمة مرور التطبيقات (16 حرفاً) وليس كلمة مرور Gmail العادية'
+    });
+  }
 });
 
 app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
   try {
-    if (!isSmtpConfigured) {
+    const cfg = getRuntimeAuthConfig();
+    if (!cfg.emailOtpEnabled) {
       return res.status(503).json({
         success: false,
-        message: 'خدمة إرسال رموز التحقق عبر البريد غير مفعّلة بعد (يرجى ضبط SMTP_USER و SMTP_PASS في .env)'
+        message: 'خدمة إرسال رموز التحقق عبر البريد غير مفعّلة بعد من لوحة الإدارة'
       });
     }
 
@@ -1037,7 +1165,7 @@ app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
     const transporter = getMailTransporter();
 
     await transporter.sendMail({
-      from: `"${SMTP_FROM_NAME}" <${SMTP_USER}>`,
+      from: `"${cfg.smtpFromName}" <${cfg.smtpUser}>`,
       to: cleanEmail,
       subject: `رمز التحقق (${otpCode}) - متجر ${storeName}`,
       text: `مرحباً بك في متجر ${storeName}\n\nرمز التحقق لتأكيد بريدك الإلكتروني هو: ${otpCode}\nصالح لمدة 10 دقائق فقط. لا تشارك هذا الرمز مع أي شخص.`,
@@ -1074,10 +1202,11 @@ app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
 
 app.post('/api/auth/google', authLimiter, async (req, res) => {
   try {
-    if (!GOOGLE_CLIENT_ID) {
+    const cfg = getRuntimeAuthConfig();
+    if (!cfg.googleClientId) {
       return res.status(503).json({
         success: false,
-        message: 'تسجيل الدخول عبر Google غير مفعّل بعد (يرجى ضبط GOOGLE_CLIENT_ID في .env)'
+        message: 'تسجيل الدخول عبر Google غير مفعّل بعد من لوحة الإدارة'
       });
     }
 
@@ -1098,7 +1227,7 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
     const isVerifiedEmail = tokenInfo.email_verified === true || tokenInfo.email_verified === 'true';
     const isUnexpired = Number(tokenInfo.exp) * 1000 > Date.now();
 
-    if (tokenInfo.aud !== GOOGLE_CLIENT_ID || !validIssuer || !isVerifiedEmail || !isUnexpired || !tokenInfo.email) {
+    if (tokenInfo.aud !== cfg.googleClientId || !validIssuer || !isVerifiedEmail || !isUnexpired || !tokenInfo.email) {
       return res.status(401).json({ success: false, message: 'بيانات التحقق من Google غير صالحة أو منتهية' });
     }
 
@@ -1200,8 +1329,10 @@ app.post('/api/auth/register', (req, res) => {
       return res.status(400).json({ success: false, message: 'كلمة المرور يجب أن تكون بين 4 و 64 خانة' });
     }
 
-    // Enforce verified email ownership when SMTP OTP verification is configured
-    if (isSmtpConfigured) {
+    const authCfg = getRuntimeAuthConfig();
+
+    // Enforce verified email ownership when SMTP OTP verification is active
+    if (authCfg.emailOtpEnabled) {
       if (!cleanEmail || !isStrictEmail(cleanEmail)) {
         return res.status(400).json({ success: false, message: 'البريد الإلكتروني الصحيح مطلوب للتحقق من ملكيته' });
       }
@@ -1225,7 +1356,7 @@ app.post('/api/auth/register', (req, res) => {
       address: cleanText(address, 250),
       deliveryNotes: cleanText(deliveryNotes, 200),
       password: cleanPass,
-      emailVerified: Boolean(isSmtpConfigured && cleanEmail),
+      emailVerified: Boolean(authCfg.emailOtpEnabled && cleanEmail),
       role: 'customer',
       permissions: { ...EMPTY_PERMISSIONS, categoriesMode: 'none' }
     });

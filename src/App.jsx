@@ -1589,6 +1589,15 @@ export default function App() {
             onToggleReviewVisibility={handleToggleReviewVisibility}
             onDeleteReview={handleDeleteReview}
             onAddReview={handleAddReview}
+            onAuthProvidersUpdated={(prov) => {
+              if (prov) {
+                setAuthProviders({
+                  emailOtpEnabled: Boolean(prov.emailOtpEnabled),
+                  googleEnabled: Boolean(prov.googleEnabled),
+                  googleClientId: prov.googleClientId || ''
+                });
+              }
+            }}
           />
           </Suspense>
         </ErrorBoundary>

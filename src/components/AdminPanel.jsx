@@ -17,6 +17,7 @@ import {
 import UserPermissionsModal from './UserPermissionsModal';
 import UserEditModal from './UserEditModal';
 import InteractiveColorBox from './InteractiveColorBox';
+import api from '../services/api';
 import { 
   getEffectivePermissions, 
   canPerformProductAction, 
@@ -89,7 +90,8 @@ export default function AdminPanel({
   reviews = [],
   onToggleReviewVisibility = () => {},
   onDeleteReview = () => {},
-  onAddReview = () => {}
+  onAddReview = () => {},
+  onAuthProvidersUpdated = () => {}
 }) {
   // Navigation Tabs: 'products' | 'categories' | 'orders' | 'users' | 'reviews' | 'branding' | 'discounts' | 'contact'
   const [activeTab, setActiveTab] = useState('products');
@@ -221,6 +223,106 @@ export default function AdminPanel({
   const isAllowedUsers = canAccessUsersTab(currentUser);
   const isAllowedSettings = canAccessSettingsTab(currentUser);
 
+  // Auth & Email OTP / Google OAuth Configuration State (loaded only if isAllowedSettings)
+  const [authConfig, setAuthConfig] = useState({
+    enableEmailOtp: true,
+    smtpUser: '',
+    smtpPass: '',
+    hasSmtpPass: false,
+    smtpHost: 'smtp.gmail.com',
+    smtpPort: 465,
+    googleClientId: '',
+    emailOtpEnabled: false,
+    googleEnabled: false
+  });
+  const [authTestEmail, setAuthTestEmail] = useState('');
+  const [authSaving, setAuthSaving] = useState(false);
+  const [authTesting, setAuthTesting] = useState(false);
+  const [authStatusFeedback, setAuthStatusFeedback] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    if (!isAllowedSettings) return;
+    api.getAdminAuthConfig()
+      .then((cfg) => {
+        if (cfg && typeof cfg === 'object') {
+          setAuthConfig((prev) => ({
+            ...prev,
+            enableEmailOtp: cfg.enableEmailOtp !== undefined ? Boolean(cfg.enableEmailOtp) : true,
+            smtpUser: cfg.smtpUser || '',
+            smtpPass: '',
+            hasSmtpPass: Boolean(cfg.hasSmtpPass),
+            smtpHost: cfg.smtpHost || 'smtp.gmail.com',
+            smtpPort: Number(cfg.smtpPort || 465),
+            googleClientId: cfg.googleClientId || '',
+            emailOtpEnabled: Boolean(cfg.emailOtpEnabled),
+            googleEnabled: Boolean(cfg.googleEnabled)
+          }));
+          if (!authTestEmail && (cfg.smtpUser || currentUser?.email)) {
+            setAuthTestEmail(currentUser?.email || cfg.smtpUser || '');
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isAllowedSettings]);
+
+  const handleSaveAuthConfig = async (e) => {
+    if (e) e.preventDefault();
+    setAuthSaving(true);
+    setAuthStatusFeedback({ type: '', text: '' });
+    try {
+      const saved = await api.updateAdminAuthConfig({
+        enableEmailOtp: authConfig.enableEmailOtp,
+        smtpHost: authConfig.smtpHost,
+        smtpPort: authConfig.smtpPort,
+        smtpUser: authConfig.smtpUser,
+        ...(authConfig.smtpPass.trim() ? { smtpPass: authConfig.smtpPass.trim() } : {}),
+        googleClientId: authConfig.googleClientId
+      });
+      setAuthConfig((prev) => ({
+        ...prev,
+        smtpPass: '',
+        hasSmtpPass: Boolean(saved.hasSmtpPass),
+        emailOtpEnabled: Boolean(saved.emailOtpEnabled),
+        googleEnabled: Boolean(saved.googleEnabled),
+        googleClientId: saved.googleClientId || ''
+      }));
+      onAuthProvidersUpdated(saved);
+      setAuthStatusFeedback({
+        type: 'success',
+        text: saved.emailOtpEnabled || saved.googleEnabled
+          ? 'تم حفظ وتفعيل إعدادات التحقق بنجاح وبدأت العمل فوراً في شاشة الحساب!'
+          : 'تم حفظ الإعدادات. لتفعيل رمز التحقق بالبريد يلزم إدخال بريد Gmail وكلمة مرور التطبيقات.'
+      });
+      showToast('تم حفظ إعدادات التحقق والأمان بنجاح!');
+    } catch (err) {
+      setAuthStatusFeedback({
+        type: 'error',
+        text: err?.message || 'تعذر حفظ إعدادات التحقق'
+      });
+    } finally {
+      setAuthSaving(false);
+    }
+  };
+
+  const handleTestAuthEmail = async () => {
+    setAuthTesting(true);
+    setAuthStatusFeedback({ type: '', text: '' });
+    try {
+      const res = await api.testAdminAuthEmail(authTestEmail || authConfig.smtpUser);
+      setAuthStatusFeedback({
+        type: 'success',
+        text: res?.message || 'تم إرسال رسالة الاختبار بنجاح!'
+      });
+    } catch (err) {
+      setAuthStatusFeedback({
+        type: 'error',
+        text: err?.message || 'فشل إرسال رسالة الاختبار'
+      });
+    } finally {
+      setAuthTesting(false);
+    }
+  };
+
   // Automatically fall back to first allowed tab if current activeTab is not permitted
   useEffect(() => {
     const isCurrentTabAllowed = 
@@ -229,7 +331,7 @@ export default function AdminPanel({
       (activeTab === 'orders' && isAllowedOrders) ||
       (activeTab === 'reviews' && isAllowedReviews) ||
       (activeTab === 'users' && isAllowedUsers) ||
-      ((activeTab === 'branding' || activeTab === 'discounts' || activeTab === 'contact') && isAllowedSettings);
+      ((activeTab === 'branding' || activeTab === 'discounts' || activeTab === 'contact' || activeTab === 'auth_security') && isAllowedSettings);
 
     if (!isCurrentTabAllowed) {
       if (isAllowedProducts) setActiveTab('products');
@@ -1150,6 +1252,28 @@ export default function AdminPanel({
               <span>التواصل وخدمة العملاء</span>
             </button>
           )}
+
+          {isAllowedSettings && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('auth_security')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'auth_security'
+                  ? 'bg-[#DF7E93] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>التحقق بالبريد و Google</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                authConfig.emailOtpEnabled || authConfig.googleEnabled
+                  ? 'bg-emerald-100 text-emerald-700'
+                  : 'bg-amber-100 text-amber-800'
+              }`}>
+                {authConfig.emailOtpEnabled || authConfig.googleEnabled ? 'مفعّل' : 'إعداد'}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1973,6 +2097,201 @@ export default function AdminPanel({
               >
                 <Check className="w-4 h-4" />
                 <span>حفظ بيانات التواصل</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* ======================================================== */}
+      {/* TAB 6.5: 🔐 EMAIL OTP & GOOGLE SIGN-IN CONFIG             */}
+      {/* ======================================================== */}
+      {isAllowedSettings && activeTab === 'auth_security' && (
+        <form onSubmit={handleSaveAuthConfig} className="space-y-6 animate-fadeIn">
+          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-[#DF7E93]" />
+                  <span>التحقق من ملكية البريد (Gmail OTP) ودخول Google</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  عند تفعيل هذه الإعدادات، يُجبر الزوار الجدد على تأكيد بريدهم برمز رقمي حقيقي ويظهر زر التسجيل عبر Google تلقائياً.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className={`text-[11px] font-bold px-3 py-1.5 rounded-full border ${
+                  authConfig.emailOtpEnabled
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}>
+                  رمز البريد: {authConfig.emailOtpEnabled ? 'مفعّل ✅' : 'غير مفعّل'}
+                </span>
+                <span className={`text-[11px] font-bold px-3 py-1.5 rounded-full border ${
+                  authConfig.googleEnabled
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}>
+                  Google: {authConfig.googleEnabled ? 'مفعّل ✅' : 'غير مفعّل'}
+                </span>
+              </div>
+            </div>
+
+            {authStatusFeedback.text && (
+              <div className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center gap-2 ${
+                authStatusFeedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-700'
+              }`}>
+                {authStatusFeedback.type === 'success'
+                  ? <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  : <AlertCircle className="w-4 h-4 shrink-0" />}
+                <span>{authStatusFeedback.text}</span>
+              </div>
+            )}
+
+            {/* Toggle Enable Email OTP */}
+            <div className="bg-pink-50/60 border border-pink-200/70 rounded-2xl p-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs sm:text-sm font-black text-slate-900">
+                  فرض رمز التحقق الرقمي (6 أرقام) على البريد الإلكتروني عند التسجيل
+                </p>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  يعمل مع بريد Gmail و iCloud و Outlook و Yahoo بمجرد إدخال بريد Gmail للمتجر وكلمة مرور التطبيقات أدناه.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuthConfig(prev => ({ ...prev, enableEmailOtp: !prev.enableEmailOtp }))}
+                className={`px-4 py-2 rounded-xl text-xs font-black transition-all shrink-0 ${
+                  authConfig.enableEmailOtp
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {authConfig.enableEmailOtp ? 'مفعّل' : 'معطّل'}
+              </button>
+            </div>
+
+            {/* Gmail SMTP Settings */}
+            <div className="space-y-4 pt-2 border-t border-slate-100">
+              <h4 className="text-sm font-black text-slate-800 flex items-center gap-2">
+                <Mail className="w-4 h-4 text-[#DF7E93]" />
+                <span>1. إعدادات الإرسال عبر Gmail (SMTP)</span>
+              </h4>
+
+              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 text-[11px] text-slate-600 space-y-1 leading-relaxed">
+                <p className="font-bold text-slate-800">كيف تحصل على كلمة مرور التطبيقات (App Password) مجاناً من Google؟</p>
+                <p>1. افتح حساب Google ← الأمان (Security) ← فعّل «التحقق بخطوتين» (2-Step Verification).</p>
+                <p>2. ادخل إلى «كلمات مرور التطبيقات» (App passwords) ← أنشئ كلمة جديدة باسم «الملاك الصغير» ← انسخ الكود المكون من 16 حرفاً والصقه أدناه.</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-slate-700 text-xs mb-1.5">
+                    بريد Gmail المُرسِل لرموز التحقق
+                  </label>
+                  <input
+                    type="email"
+                    dir="ltr"
+                    placeholder="store@gmail.com"
+                    value={authConfig.smtpUser}
+                    onChange={(e) => setAuthConfig({ ...authConfig, smtpUser: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-mono font-bold outline-none focus:border-brand-500 focus:bg-white text-left"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 text-xs mb-1.5">
+                    كلمة مرور التطبيقات (16 حرفاً) {authConfig.hasSmtpPass && <span className="text-emerald-600">(محفوظة ومشفرة ✓)</span>}
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    placeholder={authConfig.hasSmtpPass ? '•••••••••••• (اتركه فارغاً للإبقاء على الحالية)' : 'xxxx xxxx xxxx xxxx'}
+                    value={authConfig.smtpPass}
+                    onChange={(e) => setAuthConfig({ ...authConfig, smtpPass: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-mono font-bold outline-none focus:border-brand-500 focus:bg-white text-left"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="col-span-2 sm:col-span-2">
+                  <label className="block font-bold text-slate-700 text-xs mb-1.5">خادم SMTP</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={authConfig.smtpHost}
+                    onChange={(e) => setAuthConfig({ ...authConfig, smtpHost: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-2.5 text-xs font-mono outline-none text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-xs mb-1.5">المنفذ (Port)</label>
+                  <input
+                    type="number"
+                    dir="ltr"
+                    value={authConfig.smtpPort}
+                    onChange={(e) => setAuthConfig({ ...authConfig, smtpPort: Number(e.target.value) || 465 })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-2.5 text-xs font-mono outline-none text-left"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Google Sign-In Client ID */}
+            <div className="space-y-3 pt-4 border-t border-slate-100">
+              <h4 className="text-sm font-black text-slate-800 flex items-center gap-2">
+                <Key className="w-4 h-4 text-sky-600" />
+                <span>2. تسجيل الدخول السريع عبر Google (اختياري)</span>
+              </h4>
+              <div>
+                <label className="block font-bold text-slate-700 text-xs mb-1.5">
+                  معرّف عميل Google OAuth 2.0 Web Client ID
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+                  value={authConfig.googleClientId}
+                  onChange={(e) => setAuthConfig({ ...authConfig, googleClientId: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-mono font-bold outline-none focus:border-brand-500 focus:bg-white text-left"
+                />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  يمكن الحصول عليه مجاناً من Google Cloud Console. أما زر «التسجيل عبر Apple/iCloud» الرسمي فيتطلب حساب Apple Developer مدفوع ($99/سنة) ونطاقاً دائماً، بينما يعمل كود التحقق أعلاه مع إيميلات @icloud.com مجاناً.
+                </p>
+              </div>
+            </div>
+
+            {/* Save & Test Actions */}
+            <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-1 max-w-md">
+                <input
+                  type="email"
+                  dir="ltr"
+                  placeholder="بريدك لاختبار الإرسال"
+                  value={authTestEmail}
+                  onChange={(e) => setAuthTestEmail(e.target.value)}
+                  className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono outline-none text-left"
+                />
+                <button
+                  type="button"
+                  onClick={handleTestAuthEmail}
+                  disabled={authTesting}
+                  className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition-all disabled:opacity-50 shrink-0"
+                >
+                  {authTesting ? 'جاري الإرسال...' : 'اختبار الإرسال'}
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                disabled={authSaving}
+                className="bg-[#DF7E93] hover:bg-[#D46B82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-pink-200/50 transition-all active:scale-95 disabled:opacity-50"
+              >
+                <Check className="w-4 h-4" />
+                <span>{authSaving ? 'جاري الحفظ...' : 'حفظ وتفعيل التحقق'}</span>
               </button>
             </div>
           </div>

@@ -1994,6 +1994,44 @@
   ],
   "users": [
     {
+      "name": "ابو محمود العواضي",
+      "phone": "775302137",
+      "email": "msaawadi2017@gmail.com",
+      "city": "الرياض",
+      "address": "العزيزية",
+      "deliveryNotes": "",
+      "password": "scrypt:75379bd5a5c38229f302eeeea699de4a:9c080425c4d394dbcf93a3b69a712aad2b13943d0c473757ba23a82befaecbc2178532390edf045b063e0a8b6ac06cc2dc43738e6bfbee18f4c9a96b6f60d092",
+      "emailVerified": false,
+      "role": "customer",
+      "permissions": {
+        "categoriesMode": "none",
+        "allowedCategories": [],
+        "canAddProduct": false,
+        "canUploadProductImages": false,
+        "canUploadProductVideos": false,
+        "canEditProduct": false,
+        "canEditProductBasic": false,
+        "canEditPrice": false,
+        "canEditProductImages": false,
+        "canEditProductVideos": false,
+        "canToggleStock": false,
+        "canToggleCustomName": false,
+        "canEditProductColors": false,
+        "canEditProductSizes": false,
+        "canDeleteProduct": false,
+        "canAddCategory": false,
+        "canEditCategory": false,
+        "canDeleteCategory": false,
+        "canManageCategories": false,
+        "canManageOrders": false,
+        "canManageReviews": false,
+        "canManageSettings": false,
+        "canManageUsers": false
+      },
+      "id": "USR-1795903448857",
+      "createdAt": "٢٩‏/١١‏/٢٠٢٦"
+    },
+    {
       "id": "USR-ADMIN",
       "name": "مدير المتجر العام",
       "email": "msaawadi2016@gmail.com",
@@ -2235,7 +2273,7 @@
   },
   "meta": {
     "createdAt": "2026-11-25T20:50:51.008Z",
-    "updatedAt": "2026-11-28T21:43:54.225Z",
+    "updatedAt": "2026-11-28T22:04:09.212Z",
     "version": "1.0.0"
   },
   "reviews": [

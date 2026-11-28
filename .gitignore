@@ -8,4 +8,5 @@ cloudflared.exe
 *.tmp
 tunnel_url.txt
 server/data/.session_secret
+server/data/.auth_secrets.json
 server/data/*.tmp
