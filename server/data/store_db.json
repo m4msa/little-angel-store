@@ -28,7 +28,15 @@
       "hasCustomName": false,
       "availableSizes": [
         "0-3 أشهر",
-        "3-6 أشهر"
+        "3-6 أشهر",
+        {
+          "id": "sz-1795833730301-8qw9",
+          "name": "1-2 سنة",
+          "type": "name",
+          "hex": null,
+          "imageUrl": "https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=800&q=80",
+          "imageIndex": 0
+        }
       ],
       "availableColors": [
         {
@@ -70,9 +78,17 @@
           "hex": "#c014ff",
           "imageUrl": "https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80",
           "imageIndex": 2
+        },
+        {
+          "id": "col-1795833684324-er1q",
+          "name": "احمر",
+          "type": "color",
+          "hex": "#FA2424",
+          "imageUrl": "https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80",
+          "imageIndex": 3
         }
       ],
-      "updatedAt": "2026-11-28T02:15:45.503Z",
+      "updatedAt": "2026-11-28T02:43:12.648Z",
       "tag": "أطقم_استقبال"
     },
     {
@@ -2111,6 +2127,42 @@
   ],
   "orders": [
     {
+      "id": "ORD-800364-820",
+      "date": "٢٨‏/١١‏/٢٠٢٦",
+      "customerId": "USR-ADMIN",
+      "customer": {
+        "name": "مدير المتجر العام",
+        "phone": "0550000000",
+        "city": "الرياض",
+        "address": "حي النرجس، شارع عثمان بن عفان",
+        "paymentMethod": "mada",
+        "email": "msaawadi2016@gmail.com"
+      },
+      "items": [
+        {
+          "id": 2,
+          "name": "طقم استقبال لؤلؤي دانتيل ناعم مع تطريز الاسم بالخيط الذهبي",
+          "price": 279,
+          "quantity": 6,
+          "image": "https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80",
+          "selectedSize": "0-3 أشهر",
+          "selectedColor": "بيج كريمي",
+          "customBabyName": "محمد",
+          "nameLanguage": "ar",
+          "threadColor": "فضي ناعم",
+          "customNotes": "..",
+          "customDesignFile": true
+        }
+      ],
+      "subtotal": 1674,
+      "discountAmount": 0,
+      "shippingCost": 0,
+      "total": 1674,
+      "appliedCoupon": null,
+      "status": "قيد التجهيز",
+      "createdAt": "2026-11-28T10:13:20.364Z"
+    },
+    {
       "id": "ORD-17955701",
       "customer": {
         "name": "سارة عبدالله",
@@ -2183,7 +2235,7 @@
   },
   "meta": {
     "createdAt": "2026-11-25T20:50:51.008Z",
-    "updatedAt": "2026-11-28T02:15:45.811Z",
+    "updatedAt": "2026-11-28T10:14:16.263Z",
     "version": "1.0.0"
   },
   "reviews": [

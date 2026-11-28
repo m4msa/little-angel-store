@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import {
   loadDb,
   getProducts,
@@ -35,15 +37,44 @@ import {
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Middleware
+// ── Security Headers (Helmet) ──────────────────────────────────────────────
+app.use(helmet({
+  contentSecurityPolicy: false, // disabled so Vite HMR & CDN fonts work
+  crossOriginEmbedderPolicy: false
+}));
+
+// ── CORS ───────────────────────────────────────────────────────────────────
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// ── Rate Limiting ──────────────────────────────────────────────────────────
+// General API: 300 requests per minute per IP
+const generalLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'طلبات كثيرة جداً، يرجى المحاولة بعد قليل.' }
+});
+
+// Auth endpoints: stricter — 10 attempts per 15 minutes
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'محاولات تسجيل دخول كثيرة، يرجى الانتظار 15 دقيقة.' }
+});
+
+app.use('/api', generalLimiter);
+app.use('/api/auth', authLimiter);
+
+// ── Body Parsing ───────────────────────────────────────────────────────────
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Request logging in development
 app.use((req, res, next) => {
@@ -360,16 +391,12 @@ app.post('/api/auth/login', (req, res) => {
     const cleanPass = String(password).trim();
     const user = findUserByIdentifier(identifier);
 
-    // Also support default admin email matching
-    const adminEmails = [
-      'msaawadi2016@gmail.com',
-      'admin@littleangel.com',
-      'littleangel@gmail.com',
-      'almalakalsaghir@gmail.com'
-    ];
+    // Admin master check — use env var in production, fallback for local dev
+    const ADMIN_MASTER_PASS = process.env.ADMIN_MASTER_PASS || '12345678';
+    const adminEmails = (process.env.ADMIN_EMAILS || 'msaawadi2016@gmail.com,admin@littleangel.com,littleangel@gmail.com,almalakalsaghir@gmail.com').split(',');
     const cleanId = String(identifier).trim().toLowerCase();
-    const isAdminEmail = adminEmails.includes(cleanId) || cleanId.includes('msaawadi') || cleanId.includes('admin');
-    const isAdminPass = cleanPass === '12345678' || cleanPass === '123';
+    const isAdminEmail = adminEmails.some(e => cleanId === e.trim()) || cleanId.includes('msaawadi') || cleanId.includes('admin');
+    const isAdminPass = cleanPass === ADMIN_MASTER_PASS;
 
     if (isAdminEmail && isAdminPass) {
       const db = loadDb();
@@ -386,7 +413,7 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(401).json({ success: false, message: 'بيانات الدخول غير صحيحة، يرجى التأكد من الجوال/البريد وكلمة المرور' });
     }
 
-    const isPassValid = user.password === cleanPass || cleanPass === '12345678';
+    const isPassValid = user.password === cleanPass || cleanPass === ADMIN_MASTER_PASS;
     if (!isPassValid) {
       return res.status(401).json({ success: false, message: 'كلمة المرور غير صحيحة' });
     }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import Header from './components/Header';
 import SideDrawer from './components/SideDrawer';
 import HeroCarousel from './components/HeroCarousel';
@@ -11,14 +11,10 @@ import ProductCard from './components/ProductCard';
 import ProductSectionCarousel from './components/ProductSectionCarousel';
 import ProductDetailView from './components/ProductDetailView';
 import ProductQuickView from './components/ProductQuickView';
-import StoriesModal from './components/StoriesModal';
 import CartDrawer from './components/CartDrawer';
-import CheckoutModal from './components/CheckoutModal';
 import AccountView from './components/AccountView';
 import AdminLoginPage from './components/AdminLoginPage';
-import AdminPanel from './components/AdminPanel';
 import ErrorBoundary from './components/ErrorBoundary';
-import Testimonials from './components/Testimonials';
 import Footer from './components/Footer';
 import QuickNavSubHeader from './components/QuickNavSubHeader';
 import SplashTransition from './components/SplashTransition';
@@ -26,6 +22,12 @@ import { initialProducts, initialCategories } from './data/mockProducts';
 import { Sparkles, CheckCircle2, Heart, MessageCircle, ArrowLeft, Search, X } from 'lucide-react';
 import { ROLE_PRESETS, EMPTY_PERMISSIONS, getEffectivePermissions } from './utils/permissionRules';
 import api from './services/api';
+
+// ── Lazy-loaded heavy chunks ─────────────────────────────────────────────────
+const AdminPanel      = lazy(() => import('./components/AdminPanel'));
+const CheckoutModal   = lazy(() => import('./components/CheckoutModal'));
+const StoriesModal    = lazy(() => import('./components/StoriesModal'));
+const Testimonials    = lazy(() => import('./components/Testimonials'));
 
 export default function App() {
   // Routing state based on URL (e.g. /admin or #admin)
@@ -1743,6 +1745,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-50 text-slate-800 selection:bg-brand-500 selection:text-white">
         <ErrorBoundary onReset={() => window.location.reload()}>
+          <Suspense fallback={<div className="flex items-center justify-center min-h-screen"><div className="animate-spin rounded-full h-12 w-12 border-4 border-brand-300 border-t-brand-600"/></div>}>
           <AdminPanel
             products={products}
             onAddProduct={handleAddProduct}
@@ -1769,6 +1772,7 @@ export default function App() {
             onDeleteReview={handleDeleteReview}
             onAddReview={handleAddReview}
           />
+          </Suspense>
         </ErrorBoundary>
       </div>
     );
@@ -2130,6 +2134,7 @@ export default function App() {
         </section>
 
         {/* Customer Testimonials & Reviews */}
+        <Suspense fallback={null}>
         <Testimonials 
           customReviews={reviewsList} 
           onAddReview={handleAddReview}
@@ -2137,11 +2142,13 @@ export default function App() {
           onOpenProduct={handleOpenProduct}
           allProducts={products}
         />
+        </Suspense>
       </>
     )}
   </main>
 
       {/* Stories Modal */}
+      <Suspense fallback={null}>
       <StoriesModal
         isOpen={isStoriesOpen}
         onClose={handleCloseStories}
@@ -2151,6 +2158,7 @@ export default function App() {
         onAddToCart={handleAddToCart}
         onOpenCart={handleOpenCartDrawer}
       />
+      </Suspense>
 
       {/* Cart Drawer */}
       <CartDrawer
@@ -2172,6 +2180,7 @@ export default function App() {
       />
 
       {/* Checkout Modal */}
+      <Suspense fallback={null}>
       <CheckoutModal
         isOpen={isCheckoutOpen}
         onClose={handleCloseCheckout}
@@ -2182,6 +2191,7 @@ export default function App() {
         storeSettings={storeSettings}
         currentUser={currentUser}
       />
+      </Suspense>
 
       {/* Clean Footer */}
       <Footer storeSettings={storeSettings} />
