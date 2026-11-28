@@ -1,13 +1,14 @@
 import React from 'react';
 import { Phone, Mail, MapPin, Instagram, ShieldCheck, Heart } from 'lucide-react';
+import { sanitizeUrl } from '../utils/security';
 
 export default function Footer({ storeSettings }) {
   const storeName = storeSettings?.storeName || 'الملاك الصغير';
-  const logoUrl = storeSettings?.logoUrl || '/logo.png';
+  const logoUrl = sanitizeUrl(storeSettings?.logoUrl, '/logo.png') || '/logo.png';
   const description = storeSettings?.storeDescription || 'متجر سعودي رائد يوفر أرقى مستلزمات المواليد والأمهات، متخصص في أطقم الاستقبال الملكية المطرزة حسب الطلب، والمهادات والسرائر الآمنة لنمنح صغيرك بداية حياة مفعمة بالحب والأناقة.';
   const displayPhone = storeSettings?.displayPhoneNumber || '+967 775 302 137';
-  const whatsappNum = storeSettings?.whatsappNumber || '967775302137';
-  const instagram = storeSettings?.instagramUrl || 'https://instagram.com';
+  const whatsappNum = String(storeSettings?.whatsappNumber || '967775302137').replace(/[^0-9]/g, '');
+  const instagram = sanitizeUrl(storeSettings?.instagramUrl, 'https://instagram.com') || 'https://instagram.com';
 
   return (
     <footer className="bg-[#FCECEF]/90 text-slate-700 pt-14 pb-28 sm:pb-32 mt-16 border-t border-pink-200/80 w-full">
@@ -57,7 +58,7 @@ export default function Footer({ storeSettings }) {
             <ul className="space-y-2.5 text-xs text-slate-700 font-medium">
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-brand-700 shrink-0" />
-                <a href={`https://wa.me/${whatsappNum}`} target="_blank" rel="noreferrer" dir="ltr" className="hover:text-brand-700 transition-colors font-bold">
+                <a href={`https://wa.me/${whatsappNum}`} target="_blank" rel="noopener noreferrer" dir="ltr" className="hover:text-brand-700 transition-colors font-bold">
                   {displayPhone}
                 </a>
               </li>
@@ -80,7 +81,7 @@ export default function Footer({ storeSettings }) {
                 <a 
                   href={`https://wa.me/${whatsappNum}`} 
                   target="_blank" 
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="w-8 h-8 rounded-full bg-white border border-pink-200 hover:border-brand-500 flex items-center justify-center text-slate-700 hover:text-brand-700 transition-colors shadow-2xs"
                   title="واتساب"
                 >
@@ -96,7 +97,7 @@ export default function Footer({ storeSettings }) {
                 <a 
                   href={instagram}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="w-8 h-8 rounded-full bg-white border border-pink-200 hover:border-brand-500 flex items-center justify-center text-slate-700 hover:text-brand-700 transition-colors shadow-2xs cursor-pointer"
                   title="إنستغرام"
                 >

@@ -149,6 +149,32 @@ function isStaffUser(user) {
   );
 }
 
+function cleanSafeUrl(url, fallback = '') {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('/') || trimmed.startsWith('data:image/') || trimmed.startsWith('data:video/') || trimmed.startsWith('blob:')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol)) {
+      return trimmed;
+    }
+  } catch {}
+  return fallback;
+}
+
+function stripProtoKeys(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+  const clean = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    clean[k] = v;
+  }
+  return clean;
+}
+
 function cleanText(val, maxLen = 500) {
   if (val === null || val === undefined) return '';
   return String(val)
@@ -385,11 +411,18 @@ app.post('/api/products', requireAuth, (req, res) => {
     if (req.user.role !== 'admin' && category && !hasCategoryPermission(req.user, category)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية الإضافة في هذا القسم' });
     }
+    const rawBody = stripProtoKeys(req.body);
+    const safeImages = Array.isArray(rawBody.images)
+      ? rawBody.images.map(u => cleanSafeUrl(u)).filter(Boolean)
+      : undefined;
     const safeBody = {
-      ...req.body,
+      ...rawBody,
       name: cleanText(name, 200),
-      description: cleanText(req.body.description, 3000),
-      price: Math.max(0, Number(price) || 0)
+      description: cleanText(rawBody.description, 3000),
+      price: Math.max(0, Number(price) || 0),
+      ...(rawBody.image !== undefined ? { image: cleanSafeUrl(rawBody.image) } : {}),
+      ...(safeImages !== undefined ? { images: safeImages } : {}),
+      ...(rawBody.video !== undefined ? { video: cleanSafeUrl(rawBody.video) } : {})
     };
     const newProduct = addProduct(safeBody);
     res.status(201).json(newProduct);
@@ -431,11 +464,13 @@ app.put('/api/products/:id', requireAuth, (req, res) => {
         if (req.body.currency !== undefined) filteredUpdates.currency = req.body.currency;
       }
       if (perms.canEditProduct || perms.canEditProductImages) {
-        if (req.body.image !== undefined) filteredUpdates.image = req.body.image;
-        if (req.body.images !== undefined) filteredUpdates.images = req.body.images;
+        if (req.body.image !== undefined) filteredUpdates.image = cleanSafeUrl(req.body.image);
+        if (req.body.images !== undefined && Array.isArray(req.body.images)) {
+          filteredUpdates.images = req.body.images.map(u => cleanSafeUrl(u)).filter(Boolean);
+        }
       }
       if (perms.canEditProduct || perms.canEditProductVideos) {
-        if (req.body.video !== undefined) filteredUpdates.video = req.body.video;
+        if (req.body.video !== undefined) filteredUpdates.video = cleanSafeUrl(req.body.video);
       }
       if (perms.canEditProduct || perms.canToggleStock) {
         if (req.body.inStock !== undefined) filteredUpdates.inStock = Boolean(req.body.inStock);
@@ -458,7 +493,14 @@ app.put('/api/products/:id', requireAuth, (req, res) => {
       return res.json(updated);
     }
 
-    const updated = updateProduct(req.params.id, req.body);
+    const cleanAdminBody = stripProtoKeys(req.body);
+    if (cleanAdminBody.image !== undefined) cleanAdminBody.image = cleanSafeUrl(cleanAdminBody.image);
+    if (cleanAdminBody.images !== undefined && Array.isArray(cleanAdminBody.images)) {
+      cleanAdminBody.images = cleanAdminBody.images.map(u => cleanSafeUrl(u)).filter(Boolean);
+    }
+    if (cleanAdminBody.video !== undefined) cleanAdminBody.video = cleanSafeUrl(cleanAdminBody.video);
+
+    const updated = updateProduct(req.params.id, cleanAdminBody);
     res.json(updated);
   } catch (err) {
     console.error('[API] PUT /products error:', err);
@@ -520,9 +562,13 @@ app.post('/api/categories', requireAuth, (req, res) => {
     }
     const { name } = req.body;
     if (!name) return res.status(400).json({ error: 'اسم القسم مطلوب' });
+    const rawCat = stripProtoKeys(req.body);
     const newCat = addCategory({
-      ...req.body,
-      name: cleanText(name, 120)
+      ...rawCat,
+      name: cleanText(name, 120),
+      storyName: cleanText(rawCat.storyName || name, 120),
+      subtitle: cleanText(rawCat.subtitle, 250),
+      ...(rawCat.image !== undefined ? { image: cleanSafeUrl(rawCat.image) } : {})
     });
     res.status(201).json(newCat);
   } catch (err) {
@@ -537,7 +583,14 @@ app.put('/api/categories/:id', requireAuth, (req, res) => {
     if (req.user.role !== 'admin' && !perms.canEditCategory && !perms.canManageCategories) {
       return res.status(403).json({ error: 'ليس لديك صلاحية تعديل الأقسام' });
     }
-    const updated = updateCategory(req.params.id, req.body);
+    const rawCat = stripProtoKeys(req.body);
+    const safeCat = {
+      ...(rawCat.name !== undefined ? { name: cleanText(rawCat.name, 120) } : {}),
+      ...(rawCat.storyName !== undefined ? { storyName: cleanText(rawCat.storyName, 120) } : {}),
+      ...(rawCat.subtitle !== undefined ? { subtitle: cleanText(rawCat.subtitle, 250) } : {}),
+      ...(rawCat.image !== undefined ? { image: cleanSafeUrl(rawCat.image) } : {})
+    };
+    const updated = updateCategory(req.params.id, safeCat);
     if (!updated) return res.status(404).json({ error: 'القسم غير موجود' });
     res.json(updated);
   } catch (err) {
@@ -992,10 +1045,13 @@ app.put('/api/settings', requireAuth, (req, res) => {
       'whatsappNumber', 'displayPhoneNumber', 'instagramUrl', 'tiktokUrl', 'snapchatUrl',
       'enableCustomNameEmbroidery', 'taxRatePercent'
     ];
+    const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl']);
     const safeSettings = {};
     for (const key of allowedKeys) {
       if (req.body[key] !== undefined) {
-        safeSettings[key] = req.body[key];
+        safeSettings[key] = urlKeys.has(key)
+          ? cleanSafeUrl(req.body[key])
+          : req.body[key];
       }
     }
     const updated = updateSettings(safeSettings);
