@@ -138,14 +138,19 @@ export default function WishlistView({
 
                     <button
                       type="button"
+                      disabled={product.inStock === false}
                       onClick={() => handleAddToCartClick(product)}
                       className={`w-full font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 active:scale-95 ${
-                        isAdded
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-pink-50 hover:bg-[#DF7E93] text-[#DF7E93] hover:text-white'
+                        product.inStock === false
+                          ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                          : isAdded
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-pink-50 hover:bg-[#DF7E93] text-[#DF7E93] hover:text-white'
                       }`}
                     >
-                      {isAdded ? (
+                      {product.inStock === false ? (
+                        <span>غير متوفر حالياً</span>
+                      ) : isAdded ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
                           <span>تمت الإضافة للسلة</span>

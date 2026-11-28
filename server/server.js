@@ -549,6 +549,7 @@ app.post('/api/products', requireAuth, (req, res) => {
       ...(rawBody.video !== undefined ? { video: cleanSafeUrl(rawBody.video) } : {})
     };
     const newProduct = addProduct(safeBody);
+    broadcastRealtimeEvent('PRODUCTS_UPDATED', { action: 'ADD', productId: newProduct.id });
     res.status(201).json(newProduct);
   } catch (err) {
     console.error('[API] POST /products error:', err);
@@ -614,6 +615,7 @@ app.put('/api/products/:id', requireAuth, (req, res) => {
         return res.status(403).json({ error: 'ليس لديك صلاحية تعديل هذه الحقول' });
       }
       const updated = updateProduct(req.params.id, filteredUpdates);
+      broadcastRealtimeEvent('PRODUCTS_UPDATED', { action: 'UPDATE', productId: updated.id });
       return res.json(updated);
     }
 
@@ -625,6 +627,7 @@ app.put('/api/products/:id', requireAuth, (req, res) => {
     if (cleanAdminBody.video !== undefined) cleanAdminBody.video = cleanSafeUrl(cleanAdminBody.video);
 
     const updated = updateProduct(req.params.id, cleanAdminBody);
+    broadcastRealtimeEvent('PRODUCTS_UPDATED', { action: 'UPDATE', productId: updated.id });
     res.json(updated);
   } catch (err) {
     console.error('[API] PUT /products error:', err);
@@ -643,6 +646,7 @@ app.patch('/api/products/:id/stock', requireAuth, (req, res) => {
     }
     const { inStock } = req.body;
     const updated = updateProduct(req.params.id, { inStock: Boolean(inStock) });
+    broadcastRealtimeEvent('PRODUCTS_UPDATED', { action: 'STOCK', productId: updated.id, inStock: updated.inStock });
     res.json(updated);
   } catch (err) {
     console.error('[API] PATCH /products stock error:', err);
@@ -660,6 +664,7 @@ app.delete('/api/products/:id', requireAuth, (req, res) => {
       return res.status(403).json({ error: 'ليس لديك صلاحية حذف المنتجات' });
     }
     deleteProduct(req.params.id);
+    broadcastRealtimeEvent('PRODUCTS_UPDATED', { action: 'DELETE', productId: req.params.id });
     res.json({ success: true, message: 'تم حذف المنتج بنجاح' });
   } catch (err) {
     console.error('[API] DELETE /products error:', err);
@@ -694,6 +699,7 @@ app.post('/api/categories', requireAuth, (req, res) => {
       subtitle: cleanText(rawCat.subtitle, 250),
       ...(rawCat.image !== undefined ? { image: cleanSafeUrl(rawCat.image) } : {})
     });
+    broadcastRealtimeEvent('CATEGORIES_UPDATED', { action: 'ADD', categoryId: newCat.id });
     res.status(201).json(newCat);
   } catch (err) {
     console.error('[API] POST /categories error:', err);
@@ -716,6 +722,7 @@ app.put('/api/categories/:id', requireAuth, (req, res) => {
     };
     const updated = updateCategory(req.params.id, safeCat);
     if (!updated) return res.status(404).json({ error: 'القسم غير موجود' });
+    broadcastRealtimeEvent('CATEGORIES_UPDATED', { action: 'UPDATE', categoryId: updated.id });
     res.json(updated);
   } catch (err) {
     console.error('[API] PUT /categories error:', err);
@@ -734,6 +741,7 @@ app.delete('/api/categories/:id', requireAuth, (req, res) => {
     }
     const deleted = deleteCategory(req.params.id);
     if (!deleted) return res.status(404).json({ error: 'القسم غير موجود' });
+    broadcastRealtimeEvent('CATEGORIES_UPDATED', { action: 'DELETE', categoryId: req.params.id });
     res.json({ success: true, message: 'تم حذف القسم بنجاح' });
   } catch (err) {
     console.error('[API] DELETE /categories error:', err);

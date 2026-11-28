@@ -214,11 +214,12 @@ export function normalizeProductSizes(availableSizes) {
 /**
  * Filters products by category ID adhering to store grouping rules.
  */
-export function filterProductsByCategory(products, categoryId) {
+export function filterProductsByCategory(products, categoryId, { includeOutOfStock = false } = {}) {
   if (!Array.isArray(products)) return [];
-  if (!categoryId || categoryId === 'all') return products;
+  const availableList = includeOutOfStock ? products : products.filter((p) => p && p.inStock !== false);
+  if (!categoryId || categoryId === 'all') return availableList;
 
-  return products.filter((product) => {
+  return availableList.filter((product) => {
     if (categoryId === 'offers') {
       return Boolean(product.originalPrice && Number(product.originalPrice) > Number(product.price));
     }

@@ -627,14 +627,19 @@ function ProductQuickView({
                   {/* Add Button */}
                   <button
                     type="button"
+                    disabled={product.inStock === false}
                     onClick={handleAdd}
-                    className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-md cursor-pointer ${
-                      added
-                        ? 'bg-emerald-600 text-white shadow-emerald-200'
-                        : 'bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200'
+                    className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-md ${
+                      product.inStock === false
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                        : added
+                          ? 'bg-emerald-600 text-white shadow-emerald-200 cursor-pointer'
+                          : 'bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200 cursor-pointer'
                     }`}
                   >
-                    {added ? (
+                    {product.inStock === false ? (
+                      <span>غير متوفر حالياً</span>
+                    ) : added ? (
                       <>
                         <Check className="w-4 h-4 stroke-[2.5]" />
                         <span>تمت الإضافة بنجاح</span>

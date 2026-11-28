@@ -340,6 +340,12 @@ export default function App() {
     });
   }, [products, reviewsList]);
 
+  // Storefront-only available products (strictly hides products where inStock === false)
+  const activeStoreProducts = useMemo(() => {
+    if (!Array.isArray(productsWithLiveRatings)) return [];
+    return productsWithLiveRatings.filter((p) => p && p.inStock !== false);
+  }, [productsWithLiveRatings]);
+
   const [currentUser, setCurrentUser] = useState(() => {
     if (!api.getAuthToken()) {
       try {
@@ -497,6 +503,22 @@ export default function App() {
                 }
               } catch (e) {}
             }
+            if (data.type === 'PRODUCTS_UPDATED') {
+              try {
+                const freshProducts = await api.getProducts();
+                if (Array.isArray(freshProducts) && freshProducts.length > 0) {
+                  setProducts(prev => JSON.stringify(freshProducts) !== JSON.stringify(prev) ? freshProducts : prev);
+                }
+              } catch (e) {}
+            }
+            if (data.type === 'CATEGORIES_UPDATED') {
+              try {
+                const freshCategories = await api.getCategories();
+                if (Array.isArray(freshCategories) && freshCategories.length > 0) {
+                  setCategories(prev => JSON.stringify(freshCategories) !== JSON.stringify(prev) ? freshCategories : prev);
+                }
+              } catch (e) {}
+            }
           } catch (e) {}
         };
         evtSource.onerror = () => {};
@@ -508,7 +530,13 @@ export default function App() {
     // Periodic sync every 4 seconds (only accesses protected endpoints if user has an active token)
     pollInterval = setInterval(async () => {
       try {
-        const freshReviews = await api.getReviews().catch(() => null);
+        const [freshProducts, freshReviews] = await Promise.all([
+          api.getProducts().catch(() => null),
+          api.getReviews().catch(() => null)
+        ]);
+        if (Array.isArray(freshProducts) && freshProducts.length > 0) {
+          setProducts(prev => JSON.stringify(freshProducts) !== JSON.stringify(prev) ? freshProducts : prev);
+        }
         if (Array.isArray(freshReviews)) {
           setReviewsList(prev => JSON.stringify(freshReviews) !== JSON.stringify(prev) ? freshReviews : prev);
         }
@@ -938,11 +966,11 @@ export default function App() {
     return [...standardSections, ...customSections];
   }, [categories]);
 
-  // Strictly dynamic stories: ONLY sections present below that contain at least one item with a valid video!
+  // Strictly dynamic stories: ONLY sections present below that contain at least one AVAILABLE item with a valid video!
   const activeStories = useMemo(() => {
     return homeSections
       .map((section) => {
-        const sectionProducts = products.filter(section.filter);
+        const sectionProducts = activeStoreProducts.filter(section.filter);
         const videoProducts = sectionProducts.filter(
           (p) => p.video && typeof p.video === 'string' && p.video.trim() !== ''
         );
@@ -964,7 +992,7 @@ export default function App() {
         };
       })
       .filter(Boolean);
-  }, [homeSections, products]);
+  }, [homeSections, activeStoreProducts]);
 
   // Sync with LocalStorage
   useEffect(() => {
@@ -1318,6 +1346,10 @@ export default function App() {
 
   // Cart operations
   const handleAddToCart = (product) => {
+    if (!product || product.inStock === false) {
+      showToast('عذراً، هذا المنتج غير متوفر بالمخزون حالياً');
+      return;
+    }
     const qty = product.quantity || 1;
     setCart((prevCart) => {
       const existingIndex = prevCart.findIndex(
@@ -1495,8 +1527,8 @@ export default function App() {
       .trim();
   };
 
-  // Filter products by category, search term, or wishlist
-  const filteredProducts = products.filter((product) => {
+  // Filter available storefront products by category, search term, or wishlist
+  const filteredProducts = activeStoreProducts.filter((product) => {
     // When searching, search globally across ALL store products
     if (searchTerm.trim()) {
       const term = normalizeArabic(searchTerm);
@@ -1686,13 +1718,13 @@ export default function App() {
       }`}>
         {currentTab === 'product' && selectedProduct ? (
           <ProductDetailView
-            product={selectedProduct}
+            product={productsWithLiveRatings.find((p) => p.id === selectedProduct.id) || selectedProduct}
             onAddToCart={handleAddToCart}
             onDirectCheckout={handleDirectCheckout}
             isFavorite={wishlist.includes(selectedProduct.id)}
             onToggleFavorite={handleToggleFavorite}
             onSelectProduct={handleOpenProduct}
-            allProducts={productsWithLiveRatings}
+            allProducts={activeStoreProducts}
             categories={categories}
             onNavigateCategory={(catId) => {
               handleSelectCategory(catId);
@@ -1708,7 +1740,7 @@ export default function App() {
         ) : currentTab === 'categories' ? (
           <CategoriesView
             categories={categories}
-            products={productsWithLiveRatings}
+            products={activeStoreProducts}
             selectedCategoryId={selectedCategoryForView}
             onSelectCategory={(catId) => {
               handleSelectCategory(catId);
@@ -1897,7 +1929,7 @@ export default function App() {
                   image={section.bannerImage}
                   categoryId={section.categoryId}
                   onExploreCategory={handleSelectCategory}
-                  products={productsWithLiveRatings.filter(section.filter)}
+                  products={activeStoreProducts.filter(section.filter)}
                   onAddToCart={handleAddToCart}
                   cart={cart}
                   onOpenQuickView={handleOpenProduct}

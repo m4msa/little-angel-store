@@ -1404,9 +1404,9 @@ export default function AdminPanel({
                           <button
                             type="button"
                             onClick={() => {
-                              const updated = { ...prod, inStock: !prod.inStock };
+                              const nextInStock = prod.inStock === false;
+                              const updated = { ...prod, inStock: nextInStock };
                               if (typeof onUpdateProduct === 'function') onUpdateProduct(updated);
-                              showToast(`تم تغيير حالة مخزون "${prod.name}"`);
                             }}
                             className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                               prod.inStock !== false 

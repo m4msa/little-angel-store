@@ -19,7 +19,7 @@
         "https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80"
       ],
       "description": "طقم استقبال فاخر للمستشفى والزيارات، مصنوع من قطن تركي نقي 100% فائق النعومة. يشمل: بربتوز مطرز باسم المولود، بطانية استقبال، مهاد لف، كوفية مطرزة، بيت رضاعة، قفازات، ومريلة أنيقة.",
-      "inStock": true,
+      "inStock": false,
       "tags": [
         "#أطقم_استقبال",
         "#تفصيل_حسب_الطلب",
@@ -88,7 +88,7 @@
           "imageIndex": 3
         }
       ],
-      "updatedAt": "2026-11-28T02:43:12.648Z",
+      "updatedAt": "2026-11-28T22:30:59.826Z",
       "tag": "أطقم_استقبال"
     },
     {
@@ -1994,6 +1994,44 @@
   ],
   "users": [
     {
+      "name": "emadjmal90@gmail.com",
+      "phone": "0555163460",
+      "email": "emadjmal90@gmail.com",
+      "city": "الدمام",
+      "address": "حي الجلوية",
+      "deliveryNotes": "",
+      "password": "scrypt:512695c974bbcfcb02fb82383390c629:231cfcfde9c2cab4c67b704cd56806f118fc54c52d3fdbae3e88a50ac21b94c2bcb963f91029ccbac1b9755ae13e87433741415844f0607498abb1f96574aef2",
+      "emailVerified": false,
+      "role": "order_specialist",
+      "permissions": {
+        "categoriesMode": "all",
+        "allowedCategories": [],
+        "canAddProduct": false,
+        "canUploadProductImages": false,
+        "canUploadProductVideos": false,
+        "canEditProduct": false,
+        "canEditProductBasic": false,
+        "canEditPrice": false,
+        "canEditProductImages": false,
+        "canEditProductVideos": false,
+        "canToggleStock": true,
+        "canToggleCustomName": false,
+        "canEditProductColors": false,
+        "canEditProductSizes": false,
+        "canDeleteProduct": false,
+        "canAddCategory": false,
+        "canEditCategory": false,
+        "canDeleteCategory": false,
+        "canManageCategories": false,
+        "canManageOrders": false,
+        "canManageReviews": true,
+        "canManageSettings": false,
+        "canManageUsers": false
+      },
+      "id": "USR-1795904635148",
+      "createdAt": "٢٩‏/١١‏/٢٠٢٦"
+    },
+    {
       "name": "ابو محمود العواضي",
       "phone": "775302137",
       "email": "msaawadi2017@gmail.com",
@@ -2273,10 +2311,24 @@
   },
   "meta": {
     "createdAt": "2026-11-25T20:50:51.008Z",
-    "updatedAt": "2026-11-28T22:04:09.212Z",
+    "updatedAt": "2026-11-28T22:31:00.129Z",
     "version": "1.0.0"
   },
   "reviews": [
+    {
+      "id": "REV-1795904424499",
+      "productId": null,
+      "productName": "متجر الملاك الصغير",
+      "productImage": "",
+      "customerName": "عماد جمال محمد العواضي",
+      "customerEmail": "",
+      "customerPhone": "",
+      "rating": 5,
+      "comment": "يسعدنا سماع هذا التقييم الإيجابي منكم، نفخر بتقديم خدمات \nعالية الجودة تلبي توقعات عملائنا الكرام، هدفنا هو توفير \nتجربة مميزة تجمع بين الإتقان والسرعة، نشكركم على ثقتكم بنا واختياركم لنا نتطلع لخدمتكم مجددأ في المستقبل،",
+      "createdAt": "2026-11-28T22:20:24.499Z",
+      "isVisible": false,
+      "status": "pending"
+    },
     {
       "id": "REV-P07",
       "productId": 1,

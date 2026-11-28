@@ -172,12 +172,14 @@ function ProductDetailView({
   const categoryName = categoryObj?.name || 'مستلزمات الأطفال';
   const discountPercent = calculateDiscountPercent(product.originalPrice, product.price);
 
-  // Related products from the same category
+  // Related products from the same category (available only)
   const relatedProducts = useMemo(() => {
     return allProducts
-      .filter((p) => p.id !== product.id && (p.category === product.category || product.category === 'all'))
+      .filter((p) => p && p.inStock !== false && p.id !== product.id && (p.category === product.category || product.category === 'all'))
       .slice(0, 4);
   }, [allProducts, product.id, product.category]);
+
+  const isOutOfStock = product?.inStock === false;
 
   // Build complete payload for cart/checkout
   const getCustomizedPayload = () => {
@@ -792,7 +794,13 @@ function ProductDetailView({
 
             {/* Quantity & Action Buttons */}
             <div className="space-y-3 pt-4 border-t border-slate-100">
-              
+              {isOutOfStock ? (
+                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-center space-y-1">
+                  <p className="text-sm font-black text-rose-700">عذراً، هذا المنتج غير متوفر حالياً</p>
+                  <p className="text-xs text-rose-600">يمكنكِ اختيار منتجات مشابهة متوفرة أو الاستفسار عبر واتساب.</p>
+                </div>
+              ) : (
+              <>
               <div className="flex items-center gap-3">
                 
                 {/* Quantity Stepper */}
@@ -862,6 +870,8 @@ function ProductDetailView({
                   <span>استفسار واتساب سريع</span>
                 </a>
               </div>
+              </>
+              )}
 
             </div>
 
