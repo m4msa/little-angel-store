@@ -114,6 +114,8 @@ export default function CheckoutModal({
     discountAmount,
     shippingCost,
     total,
+    couponBenefitLabel,
+    freeShippingByCoupon,
     isFreeShipping
   } = calculateOrderSummary({
     cartItems: safeCart,
@@ -606,10 +608,10 @@ export default function CheckoutModal({
                       <span className="font-bold">{subtotal} ر.س</span>
                     </div>
 
-                    {appliedCoupon && discountAmount > 0 && (
+                    {appliedCoupon && (discountAmount > 0 || freeShippingByCoupon) && (
                       <div className="coupon-discount-line flex justify-between text-emerald-600 font-bold">
-                        <span>خصم الكوبون ({appliedCoupon}):</span>
-                        <span>-{discountAmount} ر.س</span>
+                        <span>كوبون ({appliedCoupon}{couponBenefitLabel ? ` - ${couponBenefitLabel}` : ''}):</span>
+                        <span>{discountAmount > 0 ? `-${discountAmount} ر.س` : 'شحن مجاني ✓'}</span>
                       </div>
                     )}
 

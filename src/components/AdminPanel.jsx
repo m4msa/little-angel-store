@@ -24,6 +24,7 @@ import {
   resolveThemeColors,
   getContrastRatio
 } from '../utils/themeColors';
+import { getConfiguredCoupons, formatCouponBenefitLabel } from '../utils/orderCalculations';
 import api from '../services/api';
 import { 
   getEffectivePermissions, 
@@ -122,6 +123,7 @@ export default function AdminPanel({
     announcementText: storeSettings?.announcementText || 'شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%',
     couponCode: storeSettings?.couponCode || 'FIRST10',
     couponDiscountPercent: storeSettings?.couponDiscountPercent ?? 10,
+    coupons: getConfiguredCoupons(storeSettings),
     freeShippingThreshold: storeSettings?.freeShippingThreshold ?? 299,
     standardShippingFee: storeSettings?.standardShippingFee ?? 25,
     whatsappNumber: storeSettings?.whatsappNumber || '967775302137',
@@ -134,15 +136,140 @@ export default function AdminPanel({
   const [activeColorSection, setActiveColorSection] = useState('storefront_layout');
   const [activeColorSlot, setActiveColorSlot] = useState('headerBgColor');
 
+  // Multi-Coupon Management State
+  const emptyCouponDraft = {
+    code: '',
+    type: 'percentage',
+    discountPercent: 10,
+    fixedAmount: 0,
+    freeShipping: false,
+    minOrder: 0,
+    maxDiscount: 0,
+    usageLimit: 0,
+    expiresAt: '',
+    firstOrderOnly: false,
+    description: '',
+    isActive: true
+  };
+  const [couponDraft, setCouponDraft] = useState(emptyCouponDraft);
+  const [editingCouponCode, setEditingCouponCode] = useState(null);
+
   useEffect(() => {
     if (storeSettings && Object.keys(storeSettings).length > 0) {
       setSettingsForm(prev => ({
         ...prev,
         ...storeSettings,
-        ...resolveThemeColors(storeSettings)
+        ...resolveThemeColors(storeSettings),
+        coupons: getConfiguredCoupons(storeSettings)
       }));
     }
   }, [storeSettings]);
+
+  const persistCouponsList = (nextCoupons, toastText) => {
+    const firstActive = nextCoupons.find((c) => c.isActive !== false) || nextCoupons[0];
+    const nextSettings = {
+      ...settingsForm,
+      coupons: nextCoupons,
+      couponCode: firstActive?.code || settingsForm.couponCode || 'FIRST10',
+      couponDiscountPercent: firstActive?.discountPercent ?? settingsForm.couponDiscountPercent ?? 10
+    };
+    setSettingsForm(nextSettings);
+    if (typeof onUpdateSettings === 'function') {
+      onUpdateSettings(nextSettings);
+      if (toastText) showToast(toastText);
+    }
+  };
+
+  const handleSaveCoupon = () => {
+    const cleanCode = sanitizeString(couponDraft.code, 30).toUpperCase().replace(/\s+/g, '');
+    if (!cleanCode || cleanCode.length < 2) {
+      showToast('يرجى إدخال اسم/كود كوبون صحيح (حرفين على الأقل)');
+      return;
+    }
+
+    const type = couponDraft.type || 'percentage';
+    const hasPct = type === 'percentage' || type === 'percentage_and_free_shipping';
+    const hasFixed = type === 'fixed' || type === 'fixed_and_free_shipping';
+    const hasFreeShip =
+      type === 'free_shipping' ||
+      type === 'percentage_and_free_shipping' ||
+      type === 'fixed_and_free_shipping';
+
+    const pct = hasPct ? sanitizeNumber(couponDraft.discountPercent, { min: 1, max: 100, fallback: 10 }) : 0;
+    const fixed = hasFixed ? sanitizeNumber(couponDraft.fixedAmount, { min: 1, fallback: 20 }) : 0;
+
+    const currentCoupons = Array.isArray(settingsForm.coupons) ? settingsForm.coupons : [];
+    const existingSameCode = currentCoupons.find((c) => c.code === cleanCode);
+
+    if (!editingCouponCode && existingSameCode) {
+      showToast(`الكوبون "${cleanCode}" موجود بالفعل، يمكنك تعديله أو اختيار اسم آخر`);
+      return;
+    }
+
+    const nextCouponObj = {
+      id: existingSameCode?.id || `CPN-${Date.now()}`,
+      code: cleanCode,
+      type,
+      discountPercent: pct,
+      fixedAmount: fixed,
+      freeShipping: hasFreeShip,
+      minOrder: sanitizeNumber(couponDraft.minOrder, { min: 0, fallback: 0 }),
+      maxDiscount: hasPct ? sanitizeNumber(couponDraft.maxDiscount, { min: 0, fallback: 0 }) : 0,
+      usageLimit: sanitizeNumber(couponDraft.usageLimit, { min: 0, fallback: 0 }),
+      usageCount: existingSameCode?.usageCount || 0,
+      expiresAt: sanitizeString(couponDraft.expiresAt, 20),
+      firstOrderOnly: Boolean(couponDraft.firstOrderOnly),
+      description: sanitizeString(couponDraft.description, 150),
+      isActive: couponDraft.isActive !== false
+    };
+
+    const nextCoupons = editingCouponCode
+      ? currentCoupons.map((c) => (c.code === editingCouponCode ? nextCouponObj : c))
+      : [nextCouponObj, ...currentCoupons];
+
+    persistCouponsList(
+      nextCoupons,
+      editingCouponCode ? `تم تحديث الكوبون (${cleanCode}) بنجاح!` : `تمت إضافة الكوبون (${cleanCode}) بنجاح!`
+    );
+    setCouponDraft(emptyCouponDraft);
+    setEditingCouponCode(null);
+  };
+
+  const handleToggleCouponActive = (code) => {
+    const currentCoupons = Array.isArray(settingsForm.coupons) ? settingsForm.coupons : [];
+    const nextCoupons = currentCoupons.map((c) =>
+      c.code === code ? { ...c, isActive: c.isActive === false } : c
+    );
+    persistCouponsList(nextCoupons, `تم تحديث حالة الكوبون (${code})`);
+  };
+
+  const handleDeleteCoupon = (code) => {
+    const currentCoupons = Array.isArray(settingsForm.coupons) ? settingsForm.coupons : [];
+    const nextCoupons = currentCoupons.filter((c) => c.code !== code);
+    if (editingCouponCode === code) {
+      setEditingCouponCode(null);
+      setCouponDraft(emptyCouponDraft);
+    }
+    persistCouponsList(nextCoupons, `تم حذف الكوبون (${code})`);
+  };
+
+  const handleEditCoupon = (coupon) => {
+    setEditingCouponCode(coupon.code);
+    setCouponDraft({
+      code: coupon.code,
+      type: coupon.type || 'percentage',
+      discountPercent: coupon.discountPercent ?? 10,
+      fixedAmount: coupon.fixedAmount ?? 0,
+      freeShipping: Boolean(coupon.freeShipping),
+      minOrder: coupon.minOrder ?? 0,
+      maxDiscount: coupon.maxDiscount ?? 0,
+      usageLimit: coupon.usageLimit ?? 0,
+      expiresAt: coupon.expiresAt || '',
+      firstOrderOnly: Boolean(coupon.firstOrderOnly),
+      description: coupon.description || '',
+      isActive: coupon.isActive !== false
+    });
+  };
 
   const handleResetAllColors = () => {
     const resetForm = { ...settingsForm, ...DEFAULT_THEME_COLORS };
@@ -2340,51 +2467,367 @@ export default function AdminPanel({
       )}
 
       {/* ======================================================== */}
-      {/* TAB 5: 🏷️ DISCOUNTS & SHIPPING (الشحن والكوبونات والعروض) */}
+      {/* TAB 5: 🏷️ DISCOUNTS & SHIPPING (الشحن والكوبونات المتعددة والعروض) */}
       {/* ======================================================== */}
       {isAllowedSettings && activeTab === 'discounts' && (
-        <form onSubmit={handleSaveSettings} className="space-y-6 animate-fadeIn">
+        <div className="space-y-6 animate-fadeIn">
+          {/* 1. Multi-Coupon Creator & Editor */}
           <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
-            <div>
-              <h3 className="text-lg font-black text-slate-900">إعدادات الشحن والكوبونات الترويجية</h3>
-              <p className="text-xs text-slate-500">تحديد كود الخصم الفعال، نسبة الخصم، والحد الأدنى للشحن المجاني.</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <Tag className="w-5 h-5 text-brand-600" />
+                  <span>إدارة الكوبونات والعروض الترويجية المتعددة</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  أضف عدداً غير محدود من الكوبونات بالاسم والمفعول والشروط التي تناسب حملاتك (خصم حتى 100%، مبلغ ثابت، توصيل مجاني، حد أدنى، تاريخ انتهاء).
+                </p>
+              </div>
+              {editingCouponCode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCouponCode(null);
+                    setCouponDraft(emptyCouponDraft);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold self-start sm:self-auto"
+                >
+                  إلغاء التعديل وإضافة جديد
+                </button>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
-              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
-                <label className="block font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                  <Tag className="w-4 h-4 text-brand-600" />
-                  <span>كود الخصم النشط للمتجر</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={30}
-                  placeholder="مثال: FIRST10"
-                  value={settingsForm.couponCode}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, couponCode: e.target.value.toUpperCase() })}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm font-black font-mono tracking-wider text-slate-800 outline-none focus:border-brand-500"
-                />
-              </div>
+            {/* Coupon Form */}
+            <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Custom Coupon Code */}
+                <div className="space-y-2">
+                  <label className="block font-bold text-slate-800 text-xs">
+                    اسم / كود الكوبون (يختاره الأدمن) *
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={30}
+                      dir="ltr"
+                      placeholder="مثال: VIP100 أو FREESHIP"
+                      value={couponDraft.code}
+                      onChange={(e) => setCouponDraft({ ...couponDraft, code: e.target.value.toUpperCase().replace(/\s+/g, '') })}
+                      className="flex-1 bg-white border border-slate-200 rounded-xl p-2.5 text-sm font-black font-mono tracking-wider text-slate-900 outline-none focus:border-brand-500 uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const randomCode = `ANGEL${Math.floor(100 + Math.random() * 900)}`;
+                        setCouponDraft({ ...couponDraft, code: randomCode });
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-bold shrink-0"
+                    >
+                      توليد عشوائي
+                    </button>
+                  </div>
+                </div>
 
-              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
-                <label className="block font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                  <Percent className="w-4 h-4 text-brand-600" />
-                  <span>نسبة الخصم المئوية (%)</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="1"
-                    max="90"
-                    required
-                    value={settingsForm.couponDiscountPercent}
-                    onChange={(e) => setSettingsForm({ ...settingsForm, couponDiscountPercent: Number(e.target.value) })}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm font-black text-slate-800 outline-none focus:border-brand-500"
-                  />
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-sm">%</span>
+                {/* Coupon Type / Action */}
+                <div className="space-y-2">
+                  <label className="block font-bold text-slate-800 text-xs">
+                    نوع ومفعول الكوبون *
+                  </label>
+                  <select
+                    value={couponDraft.type}
+                    onChange={(e) => setCouponDraft({ ...couponDraft, type: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:border-brand-500"
+                  >
+                    <option value="percentage">خصم نسبة مئوية (1% إلى 100%)</option>
+                    <option value="fixed">خصم مبلغ مالي ثابت (ر.س)</option>
+                    <option value="free_shipping">توصيل / شحن مجاني بالكامل</option>
+                    <option value="percentage_and_free_shipping">خصم نسبة مئوية (%) + توصيل مجاني</option>
+                    <option value="fixed_and_free_shipping">خصم مبلغ ثابت (ر.س) + توصيل مجاني</option>
+                  </select>
                 </div>
               </div>
+
+              {/* Dynamic Value Row based on Coupon Type */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {(couponDraft.type === 'percentage' || couponDraft.type === 'percentage_and_free_shipping') && (
+                  <div className="space-y-2 sm:col-span-2">
+                    <label className="block font-bold text-slate-800 text-xs">
+                      نسبة الخصم المئوية (1% إلى 100%)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative w-28">
+                        <input
+                          type="number"
+                          min="1"
+                          max="100"
+                          value={couponDraft.discountPercent}
+                          onChange={(e) => setCouponDraft({ ...couponDraft, discountPercent: Math.min(100, Math.max(1, Number(e.target.value) || 1)) })}
+                          className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-sm font-black text-slate-900 outline-none focus:border-brand-500 text-center"
+                        />
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">%</span>
+                      </div>
+                      {[10, 20, 30, 50, 100].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => setCouponDraft({ ...couponDraft, discountPercent: pct })}
+                          className={`px-3 py-2 rounded-xl text-xs font-black border transition-all ${
+                            Number(couponDraft.discountPercent) === pct
+                              ? 'bg-[#DF7E93] text-white border-[#DF7E93]'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {pct === 100 ? '100% مجاني' : `${pct}%`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {(couponDraft.type === 'fixed' || couponDraft.type === 'fixed_and_free_shipping') && (
+                  <div className="space-y-2">
+                    <label className="block font-bold text-slate-800 text-xs">
+                      مبلغ الخصم الثابت (ر.س)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="1"
+                        value={couponDraft.fixedAmount}
+                        onChange={(e) => setCouponDraft({ ...couponDraft, fixedAmount: Math.max(0, Number(e.target.value) || 0) })}
+                        className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-sm font-black text-slate-900 outline-none focus:border-brand-500"
+                      />
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-xs">ر.س</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <label className="block font-bold text-slate-800 text-xs">
+                    الحد الأدنى للطلب (0 = بدون حد)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={couponDraft.minOrder}
+                    onChange={(e) => setCouponDraft({ ...couponDraft, minOrder: Math.max(0, Number(e.target.value) || 0) })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-black text-slate-900 outline-none focus:border-brand-500"
+                  />
+                </div>
+
+                {(couponDraft.type === 'percentage' || couponDraft.type === 'percentage_and_free_shipping') && (
+                  <div className="space-y-2">
+                    <label className="block font-bold text-slate-800 text-xs">
+                      سقف الخصم الأقصى بالريال (0 = مفتوح)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={couponDraft.maxDiscount}
+                      onChange={(e) => setCouponDraft({ ...couponDraft, maxDiscount: Math.max(0, Number(e.target.value) || 0) })}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-black text-slate-900 outline-none focus:border-brand-500"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <label className="block font-bold text-slate-800 text-xs">
+                    الحد الأقصى لعدد الاستخدامات (0 = غير محدود)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={couponDraft.usageLimit}
+                    onChange={(e) => setCouponDraft({ ...couponDraft, usageLimit: Math.max(0, Number(e.target.value) || 0) })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-black text-slate-900 outline-none focus:border-brand-500"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block font-bold text-slate-800 text-xs">
+                    تاريخ انتهاء الصلاحية (اختياري)
+                  </label>
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={couponDraft.expiresAt}
+                    onChange={(e) => setCouponDraft({ ...couponDraft, expiresAt: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:border-brand-500"
+                  />
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <label className="block font-bold text-slate-800 text-xs">
+                    وصف أو ملاحظة العرض (اختياري)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={150}
+                    placeholder="مثال: عرض نهاية الأسبوع أو كوبون التوصيل المجاني"
+                    value={couponDraft.description}
+                    onChange={(e) => setCouponDraft({ ...couponDraft, description: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:border-brand-500"
+                  />
+                </div>
+              </div>
+
+              {/* Extra Toggles + Submit Button */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={couponDraft.isActive !== false}
+                      onChange={(e) => setCouponDraft({ ...couponDraft, isActive: e.target.checked })}
+                      className="w-4 h-4 accent-[#DF7E93]"
+                    />
+                    <span>تفعيل الكوبون فوراً</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(couponDraft.firstOrderOnly)}
+                      onChange={(e) => setCouponDraft({ ...couponDraft, firstOrderOnly: e.target.checked })}
+                      className="w-4 h-4 accent-[#DF7E93]"
+                    />
+                    <span>متاح للطلب الأول للعميل فقط</span>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSaveCoupon}
+                  className="bg-[#DF7E93] hover:bg-[#D46B82] text-white font-black px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95"
+                >
+                  {editingCouponCode ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>{editingCouponCode ? 'حفظ تعديلات الكوبون' : 'إضافة الكوبون للمتجر'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Active / Configured Coupons List */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-black text-slate-900 text-sm">
+                  الكوبونات المضافة حالياً ({Array.isArray(settingsForm.coupons) ? settingsForm.coupons.length : 0})
+                </h4>
+              </div>
+
+              {!Array.isArray(settingsForm.coupons) || settingsForm.coupons.length === 0 ? (
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center text-xs font-bold text-slate-500">
+                  لا توجد كوبونات مضافة حالياً. أضف أول كوبون من النموذج أعلاه!
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {settingsForm.coupons.map((cpn) => {
+                    const isExpired = Boolean(cpn.expiresAt && new Date(`${cpn.expiresAt}T23:59:59`).getTime() < Date.now());
+                    return (
+                      <div
+                        key={cpn.code}
+                        className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-sm font-black bg-white border border-slate-300 text-slate-900 px-3 py-1 rounded-xl" dir="ltr">
+                                {cpn.code}
+                              </span>
+                              <span className="text-xs font-black bg-pink-100 text-[#DF7E93] px-2.5 py-1 rounded-lg">
+                                {formatCouponBenefitLabel(cpn)}
+                              </span>
+                            </div>
+
+                            <span
+                              className={`text-[10px] font-black px-2.5 py-1 rounded-full ${
+                                isExpired
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : cpn.isActive !== false
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {isExpired ? 'منتهي' : cpn.isActive !== false ? 'فعّال ✓' : 'متوقف'}
+                            </span>
+                          </div>
+
+                          {cpn.description && (
+                            <p className="text-[11px] text-slate-600 font-medium">{cpn.description}</p>
+                          )}
+
+                          <div className="flex flex-wrap gap-1.5 text-[10px] font-bold text-slate-600">
+                            {cpn.minOrder > 0 && (
+                              <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                                حد أدنى: {cpn.minOrder} ر.س
+                              </span>
+                            )}
+                            {cpn.maxDiscount > 0 && (
+                              <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                                سقف الخصم: {cpn.maxDiscount} ر.س
+                              </span>
+                            )}
+                            {cpn.usageLimit > 0 ? (
+                              <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                                الاستخدام: {cpn.usageCount || 0} / {cpn.usageLimit}
+                              </span>
+                            ) : (
+                              <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                                استخدم {cpn.usageCount || 0} مرة (غير محدود)
+                              </span>
+                            )}
+                            {cpn.expiresAt && (
+                              <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md" dir="ltr">
+                                ينتهي: {cpn.expiresAt}
+                              </span>
+                            )}
+                            {cpn.firstOrderOnly && (
+                              <span className="bg-amber-50 border border-amber-200 text-amber-800 px-2 py-0.5 rounded-md">
+                                للطلب الأول فقط
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCouponActive(cpn.code)}
+                            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                              cpn.isActive !== false
+                                ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
+                                : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            }`}
+                          >
+                            {cpn.isActive !== false ? 'إيقاف' : 'تفعيل'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEditCoupon(cpn)}
+                            className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold"
+                          >
+                            تعديل
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCoupon(cpn.code)}
+                            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-[11px] font-bold"
+                          >
+                            حذف
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 2. General Store Shipping Rules */}
+          <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-5">
+            <div>
+              <h3 className="text-base font-black text-slate-900">إعدادات الشحن العام للمتجر</h3>
+              <p className="text-xs text-slate-500">تحديد رسوم الشحن الافتراضية والحد الأدنى للشحن المجاني التلقائي.</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -2425,17 +2868,17 @@ export default function AdminPanel({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex justify-end">
+            <div className="pt-3 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
                 className="bg-[#DF7E93] hover:bg-[#D46B82] text-white font-bold px-7 py-3 rounded-2xl text-xs flex items-center gap-2 shadow-md shadow-pink-200/50 transition-all hover:scale-105 active:scale-95"
               >
                 <Check className="w-4 h-4" />
-                <span>حفظ إعدادات الشحن والكوبونات</span>
+                <span>حفظ إعدادات الشحن</span>
               </button>
             </div>
-          </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* ======================================================== */}

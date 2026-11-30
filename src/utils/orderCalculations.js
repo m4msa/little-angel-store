@@ -66,8 +66,88 @@ export function isValidAddress(address) {
 }
 
 /**
- * Hardened order & cart calculations.
- * Defensively handles undefined, null, string prices, negative discounts, and floating-point errors.
+ * Normalizes and builds the full list of configured store coupons.
+ */
+export function getConfiguredCoupons(storeSettings = {}) {
+  const list = Array.isArray(storeSettings?.coupons)
+    ? storeSettings.coupons.filter((c) => c && c.code).map((c) => {
+        const pct = Math.min(100, Math.max(0, Number(c.discountPercent) || 0));
+        const fixed = Math.max(0, Number(c.fixedAmount) || 0);
+        const type = c.type || (c.freeShipping && pct > 0 ? 'percentage_and_free_shipping' : c.freeShipping && fixed > 0 ? 'fixed_and_free_shipping' : c.freeShipping ? 'free_shipping' : fixed > 0 ? 'fixed' : 'percentage');
+        return {
+          id: c.id || `CPN-${String(c.code).trim().toUpperCase()}`,
+          code: String(c.code).trim().toUpperCase(),
+          type,
+          discountPercent: pct,
+          fixedAmount: fixed,
+          freeShipping: Boolean(
+            c.freeShipping ||
+            type === 'free_shipping' ||
+            type === 'percentage_and_free_shipping' ||
+            type === 'fixed_and_free_shipping'
+          ),
+          minOrder: Math.max(0, Number(c.minOrder) || 0),
+          maxDiscount: Math.max(0, Number(c.maxDiscount) || 0),
+          usageLimit: Math.max(0, parseInt(c.usageLimit, 10) || 0),
+          usageCount: Math.max(0, parseInt(c.usageCount, 10) || 0),
+          expiresAt: c.expiresAt ? String(c.expiresAt).slice(0, 10) : '',
+          firstOrderOnly: Boolean(c.firstOrderOnly),
+          description: c.description ? String(c.description) : '',
+          isActive: c.isActive !== false
+        };
+      })
+    : [];
+
+  // Ensure legacy single couponCode/couponDiscountPercent still works if not overridden in coupons array
+  const legacyCode = (storeSettings?.couponCode || '').trim().toUpperCase();
+  if (legacyCode && !list.some((c) => c.code === legacyCode)) {
+    list.push({
+      id: `CPN-${legacyCode}`,
+      code: legacyCode,
+      type: 'percentage',
+      discountPercent: Math.min(100, Math.max(1, Number(storeSettings?.couponDiscountPercent) || 10)),
+      fixedAmount: 0,
+      freeShipping: false,
+      minOrder: 0,
+      maxDiscount: 0,
+      usageLimit: 0,
+      usageCount: 0,
+      expiresAt: '',
+      firstOrderOnly: false,
+      description: 'كود الخصم الافتراضي للمتجر',
+      isActive: true
+    });
+  }
+
+  return list;
+}
+
+export function formatCouponBenefitLabel(coupon) {
+  if (!coupon) return '';
+  const pct = Math.min(100, Math.max(0, Number(coupon.discountPercent) || 0));
+  const fixed = Math.max(0, Number(coupon.fixedAmount) || 0);
+  const hasFreeShip = Boolean(
+    coupon.freeShipping ||
+    coupon.type === 'free_shipping' ||
+    coupon.type === 'percentage_and_free_shipping' ||
+    coupon.type === 'fixed_and_free_shipping'
+  );
+
+  if (coupon.type === 'free_shipping' || (hasFreeShip && pct === 0 && fixed === 0)) {
+    return 'توصيل مجاني بالكامل';
+  }
+  if ((coupon.type === 'fixed' || coupon.type === 'fixed_and_free_shipping' || fixed > 0) && pct === 0) {
+    return hasFreeShip ? `خصم ${fixed} ر.س + توصيل مجاني` : `خصم ${fixed} ر.س`;
+  }
+  if (pct > 0) {
+    return hasFreeShip ? `خصم ${pct}% + توصيل مجاني` : `خصم ${pct}%`;
+  }
+  return 'كوبون ترويجي';
+}
+
+/**
+ * Hardened order & cart calculations supporting percentage (up to 100%), fixed SAR,
+ * free shipping coupons, max discount caps, and minimum order thresholds.
  */
 export function calculateOrderSummary({
   cartItems = [],
@@ -89,16 +169,55 @@ export function calculateOrderSummary({
       : 299;
 
   const standardShippingFee =
-    Number(storeSettings?.standardShippingFee) >= 0
-      ? Number(storeSettings?.standardShippingFee)
+    Number(storeSettings?.standardShippingFee ?? storeSettings?.shippingFee) >= 0
+      ? Number(storeSettings?.standardShippingFee ?? storeSettings?.shippingFee)
       : 25;
 
-  const validDiscountPercent = Math.min(100, Math.max(0, Number(discount) || 0));
+  // Resolve full coupon details if a coupon object or code string was supplied
+  let resolvedCoupon = null;
+  if (appliedCoupon && typeof appliedCoupon === 'object') {
+    resolvedCoupon = appliedCoupon;
+  } else if (typeof appliedCoupon === 'string' && appliedCoupon.trim()) {
+    const cleanCode = appliedCoupon.trim().toUpperCase();
+    resolvedCoupon = getConfiguredCoupons(storeSettings).find((c) => c.code === cleanCode) || null;
+  }
 
-  const discountAmount =
-    appliedCoupon && validDiscountPercent > 0
-      ? Math.min(subtotal, Math.round((subtotal * validDiscountPercent) / 100))
-      : 0;
+  let validDiscountPercent = Math.min(100, Math.max(0, Number(discount) || 0));
+  let discountAmount = 0;
+  let freeShippingByCoupon = false;
+
+  if (resolvedCoupon && subtotal > 0) {
+    freeShippingByCoupon = Boolean(
+      resolvedCoupon.freeShipping ||
+      resolvedCoupon.type === 'free_shipping' ||
+      resolvedCoupon.type === 'percentage_and_free_shipping' ||
+      resolvedCoupon.type === 'fixed_and_free_shipping'
+    );
+
+    const isFixed =
+      resolvedCoupon.type === 'fixed' ||
+      resolvedCoupon.type === 'fixed_and_free_shipping';
+
+    if (isFixed && Number(resolvedCoupon.fixedAmount) > 0) {
+      validDiscountPercent = 0;
+      discountAmount = Math.min(subtotal, Math.round(Number(resolvedCoupon.fixedAmount)));
+    } else if (resolvedCoupon.type !== 'free_shipping') {
+      const pct = Math.min(100, Math.max(0, Number(resolvedCoupon.discountPercent) || validDiscountPercent));
+      validDiscountPercent = pct;
+      if (pct > 0) {
+        let rawDiscount = Math.round((subtotal * pct) / 100);
+        if (Number(resolvedCoupon.maxDiscount) > 0) {
+          rawDiscount = Math.min(rawDiscount, Number(resolvedCoupon.maxDiscount));
+        }
+        discountAmount = Math.min(subtotal, rawDiscount);
+      }
+    } else {
+      validDiscountPercent = 0;
+      discountAmount = 0;
+    }
+  } else if (appliedCoupon && validDiscountPercent > 0) {
+    discountAmount = Math.min(subtotal, Math.round((subtotal * validDiscountPercent) / 100));
+  }
 
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
   const freeShippingProgress =
@@ -107,7 +226,9 @@ export function calculateOrderSummary({
       : 100;
 
   const shippingCost =
-    subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : standardShippingFee;
+    subtotal === 0 || subtotal >= freeShippingThreshold || freeShippingByCoupon
+      ? 0
+      : standardShippingFee;
 
   const total = Math.max(0, subtotal - discountAmount + shippingCost);
 
@@ -121,14 +242,21 @@ export function calculateOrderSummary({
     standardShippingFee,
     remainingForFreeShipping,
     freeShippingProgress,
+    freeShippingByCoupon,
+    couponBenefitLabel: resolvedCoupon
+      ? formatCouponBenefitLabel(resolvedCoupon)
+      : validDiscountPercent > 0
+        ? `خصم ${validDiscountPercent}%`
+        : '',
     isFreeShipping: shippingCost === 0 && subtotal > 0
   };
 }
 
 /**
- * Validates a coupon code against storeSettings or built-in promotional codes.
+ * Validates a coupon code against all configured coupons, expiry, usage limits,
+ * minimum order amount, and first-order restrictions.
  */
-export function validateCoupon(code, storeSettings = {}) {
+export function validateCoupon(code, storeSettings = {}, context = {}) {
   if (!code || typeof code !== 'string') {
     return { isValid: false, error: 'يرجى إدخال كود الخصم أولاً' };
   }
@@ -137,21 +265,58 @@ export function validateCoupon(code, storeSettings = {}) {
     return { isValid: false, error: 'يرجى إدخال كود الخصم أولاً' };
   }
 
-  const configuredCoupon = (storeSettings?.couponCode || 'FIRST10').trim().toUpperCase();
-  const configuredDiscount = Math.max(
-    1,
-    Math.min(100, Number(storeSettings?.couponDiscountPercent) || 10)
-  );
+  const coupons = getConfiguredCoupons(storeSettings);
+  const found = coupons.find((c) => c.code === cleanCode);
 
-  if (cleanCode === configuredCoupon) {
-    return { isValid: true, code: cleanCode, discount: configuredDiscount };
+  if (!found) {
+    return { isValid: false, error: 'كود الخصم غير صالح أو غير مسجل في المتجر' };
   }
 
-  if (cleanCode === 'ANGEL10') {
-    return { isValid: true, code: 'ANGEL10', discount: 10 };
+  if (found.isActive === false) {
+    return { isValid: false, error: 'تم إيقاف هذا الكوبون حالياً من قبل الإدارة' };
   }
 
-  return { isValid: false, error: 'كود الخصم غير صالح أو منتهي الصلاحية' };
+  if (found.expiresAt) {
+    const expiryDate = new Date(`${found.expiresAt}T23:59:59`);
+    if (!Number.isNaN(expiryDate.getTime()) && expiryDate.getTime() < Date.now()) {
+      return { isValid: false, error: 'انتهت صلاحية هذا الكوبون' };
+    }
+  }
+
+  if (found.usageLimit > 0 && found.usageCount >= found.usageLimit) {
+    return { isValid: false, error: 'تم استنفاد الحد الأقصى لاستخدام هذا الكوبون' };
+  }
+
+  if (found.firstOrderOnly && Number(context?.existingOrdersCount || 0) > 0) {
+    return { isValid: false, error: 'هذا الكوبون مخصص للطلب الأول للعميل فقط' };
+  }
+
+  let effectiveSubtotal = context?.subtotal;
+  if ((effectiveSubtotal === undefined || effectiveSubtotal === null) && Array.isArray(context?.cartItems)) {
+    effectiveSubtotal = context.cartItems.reduce((acc, item) => {
+      const price = Math.max(0, Number(item?.price) || 0);
+      const quantity = Math.max(1, parseInt(item?.quantity, 10) || 1);
+      return acc + price * quantity;
+    }, 0);
+  }
+
+  if (typeof effectiveSubtotal === 'number' && found.minOrder > 0 && effectiveSubtotal < found.minOrder) {
+    return {
+      isValid: false,
+      error: `الحد الأدنى لتفعيل هذا الكوبون هو ${found.minOrder} ر.س`
+    };
+  }
+
+  return {
+    isValid: true,
+    code: found.code,
+    discount: found.discountPercent,
+    fixedAmount: found.fixedAmount,
+    freeShipping: found.freeShipping,
+    type: found.type,
+    coupon: found,
+    benefitLabel: formatCouponBenefitLabel(found)
+  };
 }
 
 /**

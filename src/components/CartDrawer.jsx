@@ -68,6 +68,7 @@ export default function CartDrawer({
     total,
     remainingForFreeShipping,
     freeShippingProgress,
+    couponBenefitLabel,
     isFreeShipping
   } = calculateOrderSummary({
     cartItems: safeCart,
@@ -80,10 +81,13 @@ export default function CartDrawer({
     e.preventDefault();
     setCouponError('');
 
-    const validation = validateCoupon(couponCode, storeSettings);
+    const validation = validateCoupon(couponCode, storeSettings, {
+      subtotal,
+      cartItems: safeCart
+    });
     if (validation.isValid) {
       if (typeof onApplyCoupon === 'function') {
-        onApplyCoupon(validation.code, validation.discount);
+        onApplyCoupon(validation.code, validation.discount || 0);
       }
       setCouponError('');
       setCouponCode('');
@@ -351,7 +355,7 @@ export default function CartDrawer({
                   <div className="coupon-applied-box bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
                     <span className="text-emerald-700 font-bold flex items-center gap-1.5">
                       <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>تم تطبيق كود {appliedCoupon} (خصم {discountPercent}%)</span>
+                      <span>تم تطبيق كود {appliedCoupon} ({couponBenefitLabel || `خصم ${discountPercent}%`})</span>
                     </span>
                     <button
                       type="button"
@@ -404,7 +408,7 @@ export default function CartDrawer({
                 </div>
                 {appliedCoupon && discountAmount > 0 && (
                   <div className="coupon-discount-line flex justify-between text-emerald-600 font-bold">
-                    <span>خصم الكوبون ({discountPercent}%):</span>
+                    <span>الخصم ({couponBenefitLabel || `${discountPercent}%`}):</span>
                     <span>-{discountAmount} ر.س</span>
                   </div>
                 )}

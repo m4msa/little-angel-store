@@ -820,17 +820,16 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
     let discountPercent = 0;
     let validCouponCode = null;
     if (appliedCoupon) {
-      const check = validateCoupon(appliedCoupon, settings);
+      const existingOrdersCount = req.user?.id
+        ? getOrders().filter((o) => o && o.customerId === req.user.id).length
+        : 0;
+      const check = validateCoupon(appliedCoupon, settings, {
+        cartItems: verifiedItems,
+        existingOrdersCount
+      });
       if (check.isValid) {
-        discountPercent = check.discount;
+        discountPercent = check.discount || 0;
         validCouponCode = check.code;
-      } else if (Array.isArray(settings.coupons)) {
-        const cleanCode = String(appliedCoupon).trim().toUpperCase();
-        const found = settings.coupons.find(c => c.isActive && String(c.code).toUpperCase() === cleanCode);
-        if (found) {
-          discountPercent = Math.min(100, Math.max(0, Number(found.discountPercent) || 0));
-          validCouponCode = cleanCode;
-        }
       }
     }
 
@@ -840,6 +839,15 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
       appliedCoupon: validCouponCode,
       storeSettings: settings
     });
+
+    if (validCouponCode && Array.isArray(settings.coupons)) {
+      const updatedCoupons = settings.coupons.map((c) =>
+        c && String(c.code).trim().toUpperCase() === validCouponCode
+          ? { ...c, usageCount: (parseInt(c.usageCount, 10) || 0) + 1 }
+          : c
+      );
+      updateSettings({ coupons: updatedCoupons });
+    }
 
     const sanitizedOrder = {
       id: cleanText(req.body.id, 40) || undefined,
@@ -1452,6 +1460,38 @@ app.put('/api/settings', requireAuth, (req, res) => {
           if (/^#[0-9A-Fa-f]{6}$/.test(hex) || /^#[0-9A-Fa-f]{3}$/.test(hex)) {
             safeSettings[key] = hex.toUpperCase();
           }
+        } else if (key === 'coupons' && Array.isArray(req.body.coupons)) {
+          safeSettings.coupons = req.body.coupons
+            .filter((c) => c && c.code)
+            .slice(0, 100)
+            .map((c) => {
+              const code = cleanText(String(c.code).toUpperCase().replace(/\s+/g, ''), 30);
+              const type = ['percentage', 'fixed', 'free_shipping', 'percentage_and_free_shipping', 'fixed_and_free_shipping'].includes(c.type)
+                ? c.type
+                : 'percentage';
+              const freeShipping = Boolean(
+                c.freeShipping ||
+                type === 'free_shipping' ||
+                type === 'percentage_and_free_shipping' ||
+                type === 'fixed_and_free_shipping'
+              );
+              return {
+                id: cleanText(c.id || `CPN-${code}`, 50),
+                code,
+                type,
+                discountPercent: Math.min(100, Math.max(0, Number(c.discountPercent) || 0)),
+                fixedAmount: Math.max(0, Number(c.fixedAmount) || 0),
+                freeShipping,
+                minOrder: Math.max(0, Number(c.minOrder) || 0),
+                maxDiscount: Math.max(0, Number(c.maxDiscount) || 0),
+                usageLimit: Math.max(0, parseInt(c.usageLimit, 10) || 0),
+                usageCount: Math.max(0, parseInt(c.usageCount, 10) || 0),
+                expiresAt: cleanText(c.expiresAt || '', 20),
+                firstOrderOnly: Boolean(c.firstOrderOnly),
+                description: cleanText(c.description || '', 150),
+                isActive: c.isActive !== false
+              };
+            });
         } else {
           safeSettings[key] = req.body[key];
         }
