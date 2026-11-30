@@ -218,6 +218,7 @@ const DEFAULT_SETTINGS = {
   shippingFee: 25,
   standardShippingFee: 25,
   freeShippingThreshold: 299,
+  autoShippingEnabled: false,
   enableCustomNameEmbroidery: true,
   taxRatePercent: 15,
   coupons: [
@@ -526,16 +527,32 @@ export function addOrder(orderData) {
   return newOrder;
 }
 
-export function updateOrderStatus(id, status) {
+export function updateOrderStatus(id, status, extra = {}) {
   const db = loadDb();
   const index = db.orders.findIndex(o => o.id === id);
   if (index === -1) return null;
 
-  db.orders[index] = {
-    ...db.orders[index],
-    status,
+  const current = db.orders[index];
+  const nextOrder = {
+    ...current,
+    ...(status ? { status } : {}),
     updatedAt: new Date().toISOString()
   };
+
+  if (extra.shippingCost !== undefined && extra.shippingCost !== null && !Number.isNaN(Number(extra.shippingCost))) {
+    const cleanShip = Math.max(0, Math.round(Number(extra.shippingCost)));
+    const sub = Math.max(0, Number(current.subtotal ?? current.total) || 0);
+    const disc = Math.max(0, Number(current.discountAmount) || 0);
+    nextOrder.shippingCost = cleanShip;
+    nextOrder.shippingApprovedByAdmin = true;
+    nextOrder.shippingPendingApproval = false;
+    nextOrder.total = Math.max(0, sub - disc + cleanShip);
+  } else if (extra.approveShipping) {
+    nextOrder.shippingApprovedByAdmin = true;
+    nextOrder.shippingPendingApproval = false;
+  }
+
+  db.orders[index] = nextOrder;
   saveDb(db);
   return db.orders[index];
 }

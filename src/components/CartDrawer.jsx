@@ -68,6 +68,7 @@ export default function CartDrawer({
     total,
     remainingForFreeShipping,
     freeShippingProgress,
+    shippingPendingApproval,
     couponBenefitLabel,
     isFreeShipping
   } = calculateOrderSummary({
@@ -158,7 +159,7 @@ export default function CartDrawer({
           </div>
 
           {/* Free Shipping Bar */}
-          {safeCart.length > 0 && (
+          {safeCart.length > 0 && !shippingPendingApproval && (
             <div className="shipping-progress-box bg-brand-50/70 p-3.5 sm:p-4 border-b border-brand-100">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-2">
                 <span className="flex items-center gap-1.5">
@@ -415,7 +416,9 @@ export default function CartDrawer({
                 <div className="flex justify-between text-slate-500">
                   <span>الشحن والتوصيل:</span>
                   <span className="font-bold text-slate-800">
-                    {shippingCost === 0 ? (
+                    {shippingPendingApproval ? (
+                      <span className="text-amber-700 font-bold">يُحدد بعد موافقة الإدارة</span>
+                    ) : shippingCost === 0 ? (
                       <span className="text-emerald-600 font-bold">مجاني</span>
                     ) : (
                       `${shippingCost} ر.س`

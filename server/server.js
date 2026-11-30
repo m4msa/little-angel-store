@@ -865,6 +865,8 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
       subtotal: summary.subtotal,
       discountAmount: summary.discountAmount,
       shippingCost: summary.shippingCost,
+      shippingPendingApproval: Boolean(summary.shippingPendingApproval),
+      shippingApprovedByAdmin: !summary.shippingPendingApproval,
       total: summary.total,
       appliedCoupon: validCouponCode,
       notes: cleanText(req.body.notes, 300),
@@ -884,11 +886,17 @@ app.patch('/api/orders/:id/status', requireAuth, (req, res) => {
     if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية تحديث حالة الطلبات' });
     }
-    const { status } = req.body;
-    const cleanStatus = cleanText(status, 60);
-    if (!cleanStatus) return res.status(400).json({ error: 'حالة الطلب مطلوبة' });
-    const updated = updateOrderStatus(req.params.id, cleanStatus);
+    const { status, shippingCost, approveShipping } = req.body;
+    const cleanStatus = status ? cleanText(status, 60) : undefined;
+    if (!cleanStatus && shippingCost === undefined && !approveShipping) {
+      return res.status(400).json({ error: 'حالة الطلب أو رسوم التوصيل مطلوبة' });
+    }
+    const updated = updateOrderStatus(req.params.id, cleanStatus, {
+      shippingCost: shippingCost !== undefined && shippingCost !== null ? Number(shippingCost) : undefined,
+      approveShipping: Boolean(approveShipping)
+    });
     if (!updated) return res.status(404).json({ error: 'الطلب غير موجود' });
+    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: updated.id });
     res.json(updated);
   } catch (err) {
     console.error('[API] PATCH /orders status error:', err);
@@ -1444,7 +1452,7 @@ app.put('/api/settings', requireAuth, (req, res) => {
       'storeName', 'storeSubtitle', 'storeSlogan', 'storeDescription', 'logoUrl',
       ...colorKeys,
       'announcementText', 'couponCode', 'couponDiscountPercent', 'coupons',
-      'shippingFee', 'standardShippingFee', 'freeShippingThreshold',
+      'shippingFee', 'standardShippingFee', 'freeShippingThreshold', 'autoShippingEnabled',
       'whatsappNumber', 'displayPhoneNumber', 'instagramUrl', 'tiktokUrl', 'snapchatUrl',
       'enableCustomNameEmbroidery', 'taxRatePercent'
     ];

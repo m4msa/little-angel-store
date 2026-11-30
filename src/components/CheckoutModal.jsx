@@ -116,6 +116,7 @@ export default function CheckoutModal({
     total,
     couponBenefitLabel,
     freeShippingByCoupon,
+    shippingPendingApproval,
     isFreeShipping
   } = calculateOrderSummary({
     cartItems: safeCart,
@@ -618,7 +619,9 @@ export default function CheckoutModal({
                     <div className="flex justify-between text-slate-600">
                       <span>رسوم التوصيل:</span>
                       <span className="font-bold">
-                        {shippingCost === 0 ? (
+                        {shippingPendingApproval ? (
+                          <span className="text-amber-700 font-bold">يُحدد بعد موافقة الإدارة</span>
+                        ) : shippingCost === 0 ? (
                           <span className="text-emerald-600 font-black">مجاني</span>
                         ) : (
                           `${shippingCost} ر.س`
@@ -727,6 +730,17 @@ export default function CheckoutModal({
                       </span>
                     </div>
                   ))}
+                </div>
+
+                <div className="flex justify-between pt-1 border-t border-slate-200 text-slate-600">
+                  <span>رسوم التوصيل:</span>
+                  <span className="font-bold">
+                    {completedOrder?.shippingPendingApproval && !completedOrder?.shippingApprovedByAdmin
+                      ? 'يُحدد بعد موافقة الإدارة'
+                      : completedOrder?.shippingCost === 0
+                        ? 'مجاني'
+                        : `${completedOrder?.shippingCost ?? 0} ر.س`}
+                  </span>
                 </div>
 
                 <div className="flex justify-between pt-1 border-t border-slate-200 font-black">

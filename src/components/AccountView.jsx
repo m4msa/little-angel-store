@@ -974,12 +974,21 @@ export default function AccountView({
 
                     {/* Order Total Footer */}
                     <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-600 gap-2">
-                      <div className="flex items-center gap-2 text-slate-500">
+                      <div className="flex flex-wrap items-center gap-2 text-slate-500">
                         <MapPin className="w-3.5 h-3.5 text-slate-400" />
                         <span>التوصيل إلى: {order.customer?.city || 'الرياض'} - {order.customer?.address || 'العنوان المسجل'}</span>
+                        {order.shippingPendingApproval && !order.shippingApprovedByAdmin ? (
+                          <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-black">
+                            رسوم التوصيل: بانتظار موافقة وتحديد الإدارة
+                          </span>
+                        ) : (
+                          <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                            رسوم التوصيل: {order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost ?? 0} ر.س`}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-3 font-bold text-slate-800">
-                        <span>الإجمالي المدفوع:</span>
+                        <span>الإجمالي النهائي:</span>
                         <span className="text-base font-black text-[#DF7E93]">{order.total || 0} ر.س</span>
                       </div>
                     </div>

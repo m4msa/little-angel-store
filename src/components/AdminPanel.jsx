@@ -126,6 +126,7 @@ export default function AdminPanel({
     coupons: getConfiguredCoupons(storeSettings),
     freeShippingThreshold: storeSettings?.freeShippingThreshold ?? 299,
     standardShippingFee: storeSettings?.standardShippingFee ?? 25,
+    autoShippingEnabled: storeSettings?.autoShippingEnabled !== undefined ? Boolean(storeSettings.autoShippingEnabled) : false,
     whatsappNumber: storeSettings?.whatsappNumber || '967775302137',
     displayPhoneNumber: storeSettings?.displayPhoneNumber || '+967 775 302 137',
     instagramUrl: storeSettings?.instagramUrl || 'https://instagram.com',
@@ -609,6 +610,17 @@ export default function AdminPanel({
 
   // Selected Order details Modal
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [orderShippingFeeInput, setOrderShippingFeeInput] = useState(25);
+
+  useEffect(() => {
+    if (selectedOrder) {
+      setOrderShippingFeeInput(
+        selectedOrder.shippingCost !== undefined && selectedOrder.shippingCost !== null
+          ? Number(selectedOrder.shippingCost)
+          : Number(settingsForm.standardShippingFee ?? 25)
+      );
+    }
+  }, [selectedOrder, settingsForm.standardShippingFee]);
 
   // Modal Container Refs for Top-Start & Smart Scroll Restoration
   const productModalContainerRef = useRef(null);
@@ -1818,6 +1830,15 @@ export default function AdminPanel({
                           <span className="block text-[10px] font-bold text-slate-400 uppercase">
                             {ord.customer?.paymentMethod || 'الدفع عند الاستلام'}
                           </span>
+                          {ord.shippingPendingApproval && !ord.shippingApprovedByAdmin ? (
+                            <span className="inline-block mt-1 text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
+                              بانتظار تحديد التوصيل
+                            </span>
+                          ) : (
+                            <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700">
+                              التوصيل: {ord.shippingCost === 0 ? 'مجاني' : `${ord.shippingCost ?? 0} ر.س`}
+                            </span>
+                          )}
                         </td>
                         <td className="p-4">
                           <select
@@ -2825,12 +2846,49 @@ export default function AdminPanel({
 
           {/* 2. General Store Shipping Rules */}
           <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-5">
-            <div>
-              <h3 className="text-base font-black text-slate-900">إعدادات الشحن العام للمتجر</h3>
-              <p className="text-xs text-slate-500">تحديد رسوم الشحن الافتراضية والحد الأدنى للشحن المجاني التلقائي.</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900">إعدادات الشحن العام للمتجر</h3>
+                <p className="text-xs text-slate-500">تفعيل أو إطفاء الشحن الافتراضي المسبق (25 ر.س)، أو إخفاؤه حتى موافقة الأدمن وتحديده بعد الطلب.</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const nextEnabled = !settingsForm.autoShippingEnabled;
+                  const updated = { ...settingsForm, autoShippingEnabled: nextEnabled };
+                  setSettingsForm(updated);
+                  if (typeof onUpdateSettings === 'function') {
+                    onUpdateSettings(updated);
+                    showToast(
+                      nextEnabled
+                        ? 'تم تشغيل الشحن التلقائي المسبق للعملاء'
+                        : 'تم إطفاء الشحن المسبق — لن يظهر مبلغ التوصيل للعميل حتى توافق الإدارة على الطلب وتحدده'
+                    );
+                  }
+                }}
+                className={`px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 border transition-all cursor-pointer shrink-0 ${
+                  settingsForm.autoShippingEnabled
+                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                    : 'bg-amber-50 text-amber-900 border-amber-300 shadow-xs'
+                }`}
+              >
+                <Power className="w-4 h-4" />
+                <span>
+                  {settingsForm.autoShippingEnabled
+                    ? 'الشحن التلقائي (مُفعّل ✓) — اضغط للإطفاء'
+                    : 'الشحن التلقائي (مُطفأ ✕) — يُحدد بعد موافقة الأدمن'}
+                </span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {!settingsForm.autoShippingEnabled && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs font-bold text-amber-900">
+                الوضع النشط حالياً: <strong>إخفاء مبلغ التوصيل المسبق</strong>. لن يرى العميل رسوم التوصيل (25 ر.س) في السلة أو الفاتورة المبدئية، وعند وصول الطلب يمكنك الموافقة عليه وإدخال مبلغ التوصيل الفعلي ليصل للعميل فوراً.
+              </div>
+            )}
+
+            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-5 ${!settingsForm.autoShippingEnabled ? 'opacity-60' : ''}`}>
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
                 <label className="block font-bold text-slate-800 text-xs flex items-center gap-1.5">
                   <Truck className="w-4 h-4 text-emerald-600" />
@@ -5185,7 +5243,7 @@ export default function AdminPanel({
             </div>
 
             {/* Price breakdown */}
-            <div className="pt-3 border-t border-slate-100 space-y-1 text-xs">
+            <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>المجموع الفرعي:</span>
                 <span>{selectedOrder.subtotal || selectedOrder.total || 0} ر.س</span>
@@ -5196,9 +5254,65 @@ export default function AdminPanel({
                   <span>-{selectedOrder.discountAmount} ر.س</span>
                 </div>
               )}
+              <div className="flex justify-between text-slate-600">
+                <span>رسوم التوصيل:</span>
+                <span className="font-bold">
+                  {selectedOrder.shippingPendingApproval && !selectedOrder.shippingApprovedByAdmin
+                    ? 'بانتظار موافقة وتحديد الأدمن'
+                    : selectedOrder.shippingCost === 0
+                      ? 'مجاني'
+                      : `${selectedOrder.shippingCost ?? 0} ر.س`}
+                </span>
+              </div>
               <div className="flex justify-between font-black text-slate-900 text-sm pt-1 border-t border-slate-100">
                 <span>الإجمالي النهائي:</span>
                 <span>{selectedOrder.total || 0} ر.س</span>
+              </div>
+            </div>
+
+            {/* Admin Order Approval & Custom Delivery Fee */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+              <label className="block text-xs font-black text-slate-900">
+                الموافقة على الطلب وتحديد مبلغ التوصيل للعميل (ر.س):
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  value={orderShippingFeeInput}
+                  onChange={(e) => setOrderShippingFeeInput(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-28 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-black text-slate-900 text-center outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const cleanFee = Math.max(0, Math.round(Number(orderShippingFeeInput) || 0));
+                    if (typeof onUpdateOrderStatus === 'function') {
+                      await onUpdateOrderStatus(selectedOrder.id, 'قيد التجهيز', {
+                        shippingCost: cleanFee,
+                        approveShipping: true
+                      });
+                    }
+                    const sub = Math.max(0, Number(selectedOrder.subtotal ?? selectedOrder.total) || 0);
+                    const disc = Math.max(0, Number(selectedOrder.discountAmount) || 0);
+                    setSelectedOrder((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            status: 'قيد التجهيز',
+                            shippingCost: cleanFee,
+                            shippingApprovedByAdmin: true,
+                            shippingPendingApproval: false,
+                            total: Math.max(0, sub - disc + cleanFee)
+                          }
+                        : prev
+                    );
+                  }}
+                  className="flex-1 bg-[#DF7E93] hover:bg-[#D46B82] text-white font-black px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>موافقة وتأكيد مبلغ التوصيل</span>
+                </button>
               </div>
             </div>
 

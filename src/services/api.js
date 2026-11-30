@@ -178,10 +178,10 @@ export const api = {
     });
   },
 
-  async updateOrderStatus(id, status) {
+  async updateOrderStatus(id, status, extra = {}) {
     return request(`/orders/${id}/status`, {
       method: 'PATCH',
-      body: { status }
+      body: { status, ...extra }
     });
   },
 

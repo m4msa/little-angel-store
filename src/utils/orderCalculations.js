@@ -219,14 +219,23 @@ export function calculateOrderSummary({
     discountAmount = Math.min(subtotal, Math.round((subtotal * validDiscountPercent) / 100));
   }
 
-  const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
+  const autoShippingEnabled = storeSettings?.autoShippingEnabled !== false;
+
+  const remainingForFreeShipping =
+    autoShippingEnabled && freeShippingThreshold > 0
+      ? Math.max(0, freeShippingThreshold - subtotal)
+      : 0;
   const freeShippingProgress =
-    freeShippingThreshold > 0
-      ? Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100))
-      : 100;
+    !autoShippingEnabled
+      ? 100
+      : freeShippingThreshold > 0
+        ? Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100))
+        : 100;
+
+  const shippingPendingApproval = !autoShippingEnabled && !freeShippingByCoupon && subtotal > 0;
 
   const shippingCost =
-    subtotal === 0 || subtotal >= freeShippingThreshold || freeShippingByCoupon
+    subtotal === 0 || subtotal >= freeShippingThreshold || freeShippingByCoupon || shippingPendingApproval
       ? 0
       : standardShippingFee;
 
@@ -243,12 +252,14 @@ export function calculateOrderSummary({
     remainingForFreeShipping,
     freeShippingProgress,
     freeShippingByCoupon,
+    autoShippingEnabled,
+    shippingPendingApproval,
     couponBenefitLabel: resolvedCoupon
       ? formatCouponBenefitLabel(resolvedCoupon)
       : validDiscountPercent > 0
         ? `خصم ${validDiscountPercent}%`
         : '',
-    isFreeShipping: shippingCost === 0 && subtotal > 0
+    isFreeShipping: (shippingCost === 0 && subtotal > 0 && !shippingPendingApproval) || freeShippingByCoupon
   };
 }
 
@@ -389,6 +400,9 @@ export function generateWhatsAppOrderUrl({ order, storeSettings = {} }) {
     `الجوال: ${customer.phone || ''}`,
     `العنوان: ${customer.city || ''} - ${customer.address || ''}`,
     `طريقة الدفع: ${customer.paymentMethod || ''}`,
+    order.shippingPendingApproval && !order.shippingApprovedByAdmin
+      ? 'رسوم التوصيل: يُحدد بعد موافقة الإدارة'
+      : `رسوم التوصيل: ${order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost} ر.س`}`,
     `المبلغ الإجمالي: *${order.total} ر.س*`,
     '',
     'شكراً لكم!'

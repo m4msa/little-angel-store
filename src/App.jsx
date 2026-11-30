@@ -147,6 +147,7 @@ export default function App() {
     couponDiscountPercent: 10,
     freeShippingThreshold: 299,
     standardShippingFee: 25,
+    autoShippingEnabled: false,
     whatsappNumber: '967775302137',
     displayPhoneNumber: '+967 775 302 137',
     instagramUrl: 'https://instagram.com',
@@ -528,6 +529,14 @@ export default function App() {
                     const merged = { ...defaultStoreSettings, ...prev, ...freshSettings };
                     return JSON.stringify(merged) !== JSON.stringify(prev) ? merged : prev;
                   });
+                }
+              } catch (e) {}
+            }
+            if (data.type === 'ORDERS_UPDATED' && api.getAuthToken()) {
+              try {
+                const freshOrders = await api.getOrders();
+                if (Array.isArray(freshOrders)) {
+                  setOrders(freshOrders);
                 }
               } catch (e) {}
             }
@@ -1505,13 +1514,17 @@ export default function App() {
   };
 
   // Order status update
-  const handleUpdateOrderStatus = async (orderId, newStatus) => {
+  const handleUpdateOrderStatus = async (orderId, newStatus, extra = {}) => {
     try {
-      const updated = await api.updateOrderStatus(orderId, newStatus);
+      const updated = await api.updateOrderStatus(orderId, newStatus, extra);
       setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? (updated || { ...o, status: newStatus }) : o))
+        prev.map((o) => (o.id === orderId ? (updated || { ...o, status: newStatus, ...extra }) : o))
       );
-      showToast(`تم تحديث حالة الطلب #${orderId} إلى: ${newStatus}`);
+      showToast(
+        extra.shippingCost !== undefined
+          ? `تمت الموافقة على الطلب #${orderId} وتحديد رسوم التوصيل (${extra.shippingCost} ر.س)`
+          : `تم تحديث حالة الطلب #${orderId} إلى: ${newStatus}`
+      );
     } catch (err) {
       showToast(err?.message || 'تعذر تحديث حالة الطلب');
     }

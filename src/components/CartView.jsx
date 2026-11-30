@@ -44,6 +44,7 @@ export default function CartView({
     total,
     remainingForFreeShipping,
     freeShippingProgress,
+    shippingPendingApproval,
     couponBenefitLabel,
     isFreeShipping
   } = calculateOrderSummary({
@@ -133,6 +134,7 @@ export default function CartView({
           {/* Products Column */}
           <div className="lg:col-span-2 space-y-4">
             {/* Free Shipping Progress */}
+            {!shippingPendingApproval ? (
             <div className="shipping-progress-box bg-white p-4 rounded-2xl border border-pink-100 shadow-xs space-y-2">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-slate-700 flex items-center gap-1.5">
@@ -156,6 +158,12 @@ export default function CartView({
                 />
               </div>
             </div>
+            ) : (
+            <div className="shipping-progress-box bg-white p-4 rounded-2xl border border-pink-100 shadow-xs text-xs font-bold text-slate-700 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#DF7E93] shrink-0" />
+              <span>يتم تحديد رسوم التوصيل وإبلاغك بها فور موافقة الإدارة على طلبك.</span>
+            </div>
+            )}
 
             {/* Cart Items List */}
             <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs divide-y divide-pink-100/80">
@@ -350,7 +358,9 @@ export default function CartView({
                 <div className="flex justify-between text-slate-600 font-medium">
                   <span>الشحن والتوصيل</span>
                   <span className="font-bold text-slate-900">
-                    {shippingCost === 0 ? (
+                    {shippingPendingApproval ? (
+                      <span className="text-amber-700 font-bold">يُحدد بعد موافقة الإدارة</span>
+                    ) : shippingCost === 0 ? (
                       <span className="text-emerald-600 font-black">مجاني</span>
                     ) : (
                       `${shippingCost} ر.س`
