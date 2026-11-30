@@ -82,7 +82,7 @@ export default function WishlistView({
             return (
               <div
                 key={product.id}
-                className="bg-white rounded-3xl border border-slate-200/70 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+                className="storefront-product-card bg-white rounded-3xl border border-slate-200/70 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
               >
                 <div className="relative">
                   {/* Product Image */}
@@ -144,8 +144,8 @@ export default function WishlistView({
                         product.inStock === false
                           ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                           : isAdded
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-pink-50 hover:bg-[#DF7E93] text-[#DF7E93] hover:text-white'
+                            ? 'pcard-btn-added bg-emerald-600 text-white'
+                            : 'pcard-btn bg-pink-50 hover:bg-[#DF7E93] text-[#DF7E93] hover:text-white'
                       }`}
                     >
                       {product.inStock === false ? (

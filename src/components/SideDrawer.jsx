@@ -215,7 +215,7 @@ export default function SideDrawer({
           </div>
 
           {/* Footer Contact Info */}
-          <div className="p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 space-y-2">
+          <div className="sidebar-footer-area p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 space-y-2">
             <div className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 text-emerald-600" />
               <a href="https://wa.me/967775302137" dir="ltr" className="hover:text-slate-800 font-bold">

@@ -8,6 +8,7 @@ import path from 'path';
 import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'url';
 import { rateLimit } from 'express-rate-limit';
+import { THEME_COLOR_KEYS } from '../src/utils/themeColors.js';
 import {
   loadDb,
   getProducts,
@@ -1427,16 +1428,9 @@ app.put('/api/settings', requireAuth, (req, res) => {
       return res.status(403).json({ error: 'ليس لديك صلاحية تعديل إعدادات المتجر' });
     }
     const colorKeys = [
-      'primaryColor', 'secondaryColor', 'brandColor', 'brandColorHover',
-      'headerBgColor', 'headerTextColor', 'announcementBgColor', 'announcementTextColor',
-      'subHeaderBgColor', 'subHeaderTextColor', 'sidebarBgColor', 'sidebarTextColor',
-      'storeBgColor', 'cardBgColor', 'surfaceAltBgColor', 'borderColor',
-      'buttonBgColor', 'buttonTextColor', 'textPrimaryColor', 'textSecondaryColor',
-      'accentColor', 'mobileNavBgColor', 'mobileNavTextColor', 'footerBgColor', 'footerTextColor',
-      'authPageBgColor', 'authCardBgColor', 'authInputBgColor', 'authTextColor',
-      'authSubTextColor', 'authButtonBgColor', 'authButtonTextColor',
-      'adminBgColor', 'adminCardBgColor', 'adminInputBgColor', 'adminBorderColor',
-      'adminTextColor', 'adminSubTextColor', 'adminAccentColor', 'adminAccentTextColor'
+      'brandColor',
+      'brandColorHover',
+      ...THEME_COLOR_KEYS
     ];
     const allowedKeys = [
       'storeName', 'storeSubtitle', 'storeSlogan', 'storeDescription', 'logoUrl',

@@ -64,7 +64,7 @@ function ProductCard({
   };
 
   return (
-    <div className="group bg-white rounded-2xl border border-slate-200/80 hover:border-pink-200 overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(223,126,147,0.12)] transition-all duration-300 flex flex-col justify-between h-full select-none">
+    <div className="storefront-product-card group bg-white rounded-2xl border border-slate-200/80 hover:border-pink-200 overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(223,126,147,0.12)] transition-all duration-300 flex flex-col justify-between h-full select-none">
       
       {/* 1. Media Container: Aspect 3:4 portrait matching luxury store theme */}
       <div 
@@ -122,22 +122,22 @@ function ProductCard({
         {/* Price & Offer Badges */}
         <div className="space-y-0.5">
           <div className="flex items-center justify-center gap-1.5">
-            <span className="text-sm sm:text-base font-black text-slate-900">
+            <span className="pcard-price text-sm sm:text-base font-black text-slate-900">
               {product.price} <span className="text-xs font-semibold text-slate-500">ر.س</span>
             </span>
             {product.originalPrice && (
-              <span className="text-xs text-slate-400 line-through font-medium">
+              <span className="price-old text-xs text-slate-400 line-through font-medium">
                 {product.originalPrice} ر.س
               </span>
             )}
           </div>
 
           {discountPercent > 0 ? (
-            <p className="text-[11px] font-black text-[#DF7E93]">
+            <p className="badge-discount-inline inline-block px-2 py-0.5 rounded-full text-[10px] font-black text-[#DF7E93]">
               خصم {discountPercent}%
             </p>
           ) : (
-            <p className="text-[11px] text-slate-500 font-medium">
+            <p className="pcard-tag-note text-[11px] text-slate-500 font-medium px-2 py-0.5 rounded-full inline-block">
               {product.hasCustomName ? 'تطريز الاسم مجاناً حسب الطلب' : requiresOptions ? 'متوفر بعدة خيارات' : 'شحن وتوصيل فوري'}
             </p>
           )}
@@ -210,8 +210,8 @@ function ProductCard({
             onClick={handleAddToCartClick}
             className={`w-full py-2 sm:py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer ${
               isInCart
-                ? 'bg-pink-50 text-[#DF7E93] border border-[#DF7E93]/40 font-black'
-                : 'bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md'
+                ? 'pcard-btn-added bg-pink-50 text-[#DF7E93] border border-[#DF7E93]/40 font-black'
+                : 'pcard-btn bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md'
             }`}
             title="إضافة مباشرة إلى السلة"
           >

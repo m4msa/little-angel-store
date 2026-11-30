@@ -30,14 +30,14 @@ function CategoryVisualGrid({
   };
 
   return (
-    <section className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 py-6 space-y-4 select-none">
+    <section className="storefront-category-grid w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 py-6 space-y-4 select-none">
       
       {/* Centered Heading with signature rose underline */}
       <div className="text-center space-y-1">
-        <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+        <h3 className="cat-heading text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
           الأقسام الرئيسية
         </h3>
-        <div className="w-16 h-1 bg-[#DF7E93] rounded-full mx-auto mt-2" />
+        <div className="cat-underline w-16 h-1 bg-[#DF7E93] rounded-full mx-auto mt-2" />
       </div>
 
       {/* Grid of Visual Category Cards */}
@@ -61,7 +61,7 @@ function CategoryVisualGrid({
             >
               {/* Rounded Image Container with hover zoom and error fallback */}
               <div 
-                className={`relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-50 border transition-all duration-300 shadow-xs group-hover:shadow-md ${
+                className={`cat-card-frame relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-50 border transition-all duration-300 shadow-xs group-hover:shadow-md ${
                   isSelected 
                     ? 'border-[#DF7E93] ring-2 ring-pink-200 scale-[1.02]' 
                     : 'border-slate-200/70 hover:border-pink-200'
@@ -77,7 +77,7 @@ function CategoryVisualGrid({
               </div>
 
               {/* Title Underneath the Image */}
-              <span className={`text-xs sm:text-sm font-bold transition-colors text-center line-clamp-1 ${
+              <span className={`cat-label text-xs sm:text-sm font-bold transition-colors text-center line-clamp-1 ${
                 isSelected ? 'text-[#DF7E93]' : 'text-slate-800 group-hover:text-[#DF7E93]'
               }`}>
                 {card.name}

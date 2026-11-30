@@ -298,7 +298,7 @@ function ProductDetailView({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-8 animate-fadeIn select-none">
+    <div className="storefront-product-inner max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-8 animate-fadeIn select-none">
       
       {/* Fullscreen Lightbox when image zoom is clicked */}
       {isFullscreenImage && currentMedia.type === 'image' && (
@@ -567,24 +567,24 @@ function ProductDetailView({
               </h1>
 
               {/* Pricing Box */}
-              <div className="bg-gradient-to-r from-pink-50/60 via-amber-50/30 to-pink-50/60 p-4 rounded-2xl border border-pink-100 flex flex-wrap items-baseline justify-between gap-3">
+              <div className="pinner-price-box bg-gradient-to-r from-pink-50/60 via-amber-50/30 to-pink-50/60 p-4 rounded-2xl border border-pink-100 flex flex-wrap items-baseline justify-between gap-3">
                 <div className="flex items-baseline gap-3">
-                  <span className="text-3xl sm:text-4xl font-black text-[#DF7E93]">
+                  <span className="pinner-price text-3xl sm:text-4xl font-black text-[#DF7E93]">
                     {product.price} <span className="text-base font-bold text-slate-700">ر.س</span>
                   </span>
                   {product.originalPrice && (
-                    <span className="text-base text-slate-400 line-through">
+                    <span className="price-old text-base text-slate-400 line-through">
                       {product.originalPrice} ر.س
                     </span>
                   )}
                   {discountPercent > 0 && (
-                    <span className="text-xs font-black bg-rose-500 text-white px-2.5 py-0.5 rounded-full shadow-xs">
+                    <span className="badge-discount text-xs font-black bg-rose-500 text-white px-2.5 py-0.5 rounded-full shadow-xs">
                       وفر {discountPercent}%
                     </span>
                   )}
                 </div>
 
-                <span className="text-xs text-emerald-700 font-bold bg-white px-3 py-1 rounded-xl border border-emerald-200 shadow-2xs">
+                <span className="pinner-tax-badge text-xs text-emerald-700 font-bold bg-white px-3 py-1 rounded-xl border border-emerald-200 shadow-2xs">
                   شامل ضريبة القيمة المضافة
                 </span>
               </div>
@@ -639,7 +639,7 @@ function ProductDetailView({
                             onClick={() => handleSelectSizeOption(s)}
                             className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                               isSelected
-                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs scale-105'
+                                ? 'pinner-opt-selected bg-slate-900 text-white border-slate-900 shadow-xs scale-105'
                                 : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
                             }`}
                           >
@@ -657,7 +657,7 @@ function ProductDetailView({
                             onClick={() => handleSelectSizeOption(s)}
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                               isSelected
-                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs scale-105'
+                                ? 'pinner-opt-selected bg-slate-900 text-white border-slate-900 shadow-xs scale-105'
                                 : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
                             }`}
                           >
@@ -721,7 +721,7 @@ function ProductDetailView({
                             onClick={() => handleSelectColorOption(c)}
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                               isSelected
-                                ? 'bg-[#DF7E93] text-white border-[#DF7E93] shadow-xs scale-105'
+                                ? 'pinner-opt-selected bg-[#DF7E93] text-white border-[#DF7E93] shadow-xs scale-105'
                                 : 'bg-white text-slate-700 border-slate-200 hover:border-pink-300'
                             }`}
                           >
@@ -830,8 +830,8 @@ function ProductDetailView({
                   onClick={handleAdd}
                   className={`flex-1 py-3.5 px-6 rounded-2xl text-xs sm:text-sm font-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-md cursor-pointer ${
                     added
-                      ? 'bg-emerald-600 text-white shadow-emerald-200'
-                      : 'bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200'
+                      ? 'pinner-added-btn bg-emerald-600 text-white shadow-emerald-200'
+                      : 'pinner-add-cart-btn bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200'
                   }`}
                 >
                   {added ? (
@@ -854,7 +854,7 @@ function ProductDetailView({
                 <button
                   type="button"
                   onClick={handleDirectBuy}
-                  className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#0B7D52] hover:bg-[#096B45] text-white shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                  className="pinner-instant-buy-btn w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#0B7D52] hover:bg-[#096B45] text-white shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <CreditCard className="w-4 h-4" />
                   <span>شراء فوري الآن</span>
@@ -864,7 +864,7 @@ function ProductDetailView({
                   href={`https://wa.me/${String(whatsappNumber).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`مرحباً متجر ${storeName}، أود الاستفسار عن منتج: ${product.name} (السعر: ${product.price} ر.س)`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                  className="pinner-whatsapp-btn w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4 text-emerald-600" />
                   <span>استفسار واتساب سريع</span>
@@ -876,18 +876,18 @@ function ProductDetailView({
             </div>
 
             {/* Quality & Trust Badges */}
-            <div className="grid grid-cols-3 gap-2 pt-4 border-t border-slate-100 text-[11px] text-slate-500 text-center">
-              <div className="flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
+            <div className="pinner-trust-grid grid grid-cols-3 gap-2 pt-4 border-t border-slate-100 text-[11px] text-slate-500 text-center">
+              <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <Truck className="w-5 h-5 text-[#DF7E93]" />
                 <span className="font-bold text-slate-700">شحن سريع</span>
                 <span className="text-[10px] text-slate-400">توصيل 2-4 أيام</span>
               </div>
-              <div className="flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
+              <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <ShieldCheck className="w-5 h-5 text-emerald-600" />
                 <span className="font-bold text-slate-700">قطن أصلي 100%</span>
                 <span className="text-[10px] text-slate-400">آمن على بشرة الرضيع</span>
               </div>
-              <div className="flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
+              <div className="pinner-trust-item flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50/50">
                 <RefreshCw className="w-5 h-5 text-sky-600" />
                 <span className="font-bold text-slate-700">استرجاع ميسر</span>
                 <span className="text-[10px] text-slate-400">خلال 7 أيام</span>
@@ -997,21 +997,21 @@ function ProductDetailView({
 
         {/* Existing Approved Reviews List */}
         {productReviews.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="storefront-reviews grid grid-cols-1 md:grid-cols-2 gap-4">
             {productReviews.map((rev) => (
               <div
                 key={rev.id}
-                className="bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-100 space-y-2.5 flex flex-col justify-between"
+                className="review-card bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-100 space-y-2.5 flex flex-col justify-between"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-pink-100 text-[#DF7E93] flex items-center justify-center font-black text-xs">
+                      <div className="review-avatar w-8 h-8 rounded-full bg-pink-100 text-[#DF7E93] flex items-center justify-center font-black text-xs">
                         {rev.customerName ? rev.customerName.charAt(0) : 'ع'}
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-slate-900">{rev.customerName}</h4>
-                        <span className="text-[10px] text-slate-400 font-semibold">
+                        <h4 className="review-author text-xs font-bold text-slate-900">{rev.customerName}</h4>
+                        <span className="review-date text-[10px] text-slate-400 font-semibold">
                           {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('ar-SA') : 'مؤخراً'}
                         </span>
                       </div>
@@ -1023,7 +1023,7 @@ function ProductDetailView({
                           key={starIdx}
                           className={`w-3.5 h-3.5 ${
                             starIdx <= (Number(rev.rating) || 5)
-                              ? 'fill-amber-400 text-amber-500'
+                              ? 'review-star fill-amber-400 text-amber-500'
                               : 'text-slate-200 fill-slate-100'
                           }`}
                         />
@@ -1031,7 +1031,7 @@ function ProductDetailView({
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-700 leading-relaxed font-medium break-words">
+                  <p className="review-text text-xs text-slate-700 leading-relaxed font-medium break-words">
                     "{rev.comment}"
                   </p>
                 </div>

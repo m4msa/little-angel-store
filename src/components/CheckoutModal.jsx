@@ -244,7 +244,7 @@ export default function CheckoutModal({
     >
       <div className="min-h-full flex items-start sm:items-center justify-center p-3 sm:p-6 py-6 sm:py-8">
         <div
-          className="relative bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto"
+          className="storefront-cart storefront-checkout relative bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Close Button */}
@@ -607,7 +607,7 @@ export default function CheckoutModal({
                     </div>
 
                     {appliedCoupon && discountAmount > 0 && (
-                      <div className="flex justify-between text-emerald-600 font-bold">
+                      <div className="coupon-discount-line flex justify-between text-emerald-600 font-bold">
                         <span>خصم الكوبون ({appliedCoupon}):</span>
                         <span>-{discountAmount} ر.س</span>
                       </div>
@@ -634,7 +634,7 @@ export default function CheckoutModal({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-70 text-white font-black py-3.5 rounded-2xl shadow-lg shadow-pink-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
+                    className="checkout-cta-btn w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-70 text-white font-black py-3.5 rounded-2xl shadow-lg shadow-pink-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
                   >
                     {isSubmitting ? (
                       <>
@@ -740,7 +740,7 @@ export default function CheckoutModal({
                     href={whatsAppUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-100 transition-colors"
+                    className="checkout-wa-btn flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-100 transition-colors"
                   >
                     <MessageCircle className="w-4 h-4" />
                     <span>إرسال الفاتورة عبر واتساب</span>

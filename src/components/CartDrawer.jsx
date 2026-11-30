@@ -133,7 +133,7 @@ export default function CartDrawer({
       />
 
       <div className="fixed inset-y-0 left-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="storefront-sidebar w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between">
+        <div className="storefront-cart w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between">
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export default function CartDrawer({
 
           {/* Free Shipping Bar */}
           {safeCart.length > 0 && (
-            <div className="bg-brand-50/70 p-3.5 sm:p-4 border-b border-brand-100">
+            <div className="shipping-progress-box bg-brand-50/70 p-3.5 sm:p-4 border-b border-brand-100">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-2">
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-brand-500 shrink-0" />
@@ -173,9 +173,9 @@ export default function CartDrawer({
                 </span>
                 <span className="text-brand-600 font-black text-xs">{freeShippingProgress}%</span>
               </div>
-              <div className="w-full bg-pink-200/60 rounded-full h-2 overflow-hidden">
+              <div className="shipping-progress-bar w-full bg-pink-200/60 rounded-full h-2 overflow-hidden">
                 <div
-                  className="bg-brand-600 h-full rounded-full transition-all duration-300"
+                  className="shipping-progress-fill bg-brand-600 h-full rounded-full transition-all duration-300"
                   style={{ width: `${freeShippingProgress}%` }}
                 />
               </div>
@@ -348,7 +348,7 @@ export default function CartDrawer({
               {/* Coupon Code Section */}
               <div className="space-y-1.5">
                 {appliedCoupon ? (
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
+                  <div className="coupon-applied-box bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
                     <span className="text-emerald-700 font-bold flex items-center gap-1.5">
                       <Check className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>تم تطبيق كود {appliedCoupon} (خصم {discountPercent}%)</span>
@@ -381,7 +381,7 @@ export default function CartDrawer({
                       </div>
                       <button
                         type="submit"
-                        className="bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-slate-800 transition-colors"
+                        className="coupon-apply-btn bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-slate-800 transition-colors"
                       >
                         تطبيق
                       </button>
@@ -403,7 +403,7 @@ export default function CartDrawer({
                   <span className="font-bold text-slate-800">{subtotal} ر.س</span>
                 </div>
                 {appliedCoupon && discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
+                  <div className="coupon-discount-line flex justify-between text-emerald-600 font-bold">
                     <span>خصم الكوبون ({discountPercent}%):</span>
                     <span>-{discountAmount} ر.س</span>
                   </div>
@@ -427,7 +427,7 @@ export default function CartDrawer({
               <button
                 type="button"
                 onClick={handleProceed}
-                className="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-pink-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
+                className="checkout-cta-btn w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-pink-200 transition-all flex items-center justify-center gap-2 active:scale-95 text-xs sm:text-sm"
               >
                 <span>متابعة إتمام الطلب</span>
                 <ArrowLeft className="w-4 h-4" />

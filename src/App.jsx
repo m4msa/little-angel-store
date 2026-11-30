@@ -1843,7 +1843,7 @@ export default function App() {
                       className="flex flex-col items-center gap-1 cursor-pointer shrink-0 snap-start select-none touch-manipulation group w-16 sm:w-20"
                       title={`ستوري ${story.tag}`}
                     >
-                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 bg-gradient-to-tr from-[#DF7E93] via-rose-300 to-amber-200 shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-300">
+                      <div className="story-ring-outer w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 bg-gradient-to-tr from-[#DF7E93] via-rose-300 to-amber-200 shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-300">
                         <div className="w-full h-full rounded-full overflow-hidden border-2 border-white bg-white pointer-events-none select-none">
                           <img 
                             src={story.image} 
@@ -1853,7 +1853,7 @@ export default function App() {
                           />
                         </div>
                       </div>
-                      <span className="text-[11px] font-bold text-slate-700 whitespace-nowrap text-center max-w-full truncate pointer-events-none select-none group-hover:text-[#DF7E93] transition-colors">
+                      <span className="story-ring-label text-[11px] font-bold text-slate-700 whitespace-nowrap text-center max-w-full truncate pointer-events-none select-none group-hover:text-[#DF7E93] transition-colors">
                         {story.tag}
                       </span>
                     </div>

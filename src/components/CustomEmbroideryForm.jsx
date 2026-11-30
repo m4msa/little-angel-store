@@ -43,7 +43,7 @@ export default function CustomEmbroideryForm({
   };
 
   return (
-    <div className={`bg-pink-50/70 border border-pink-200/80 rounded-2xl ${compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-4 sm:p-5 space-y-3.5'}`}>
+    <div className={`storefront-embroidery-box bg-pink-50/70 border border-pink-200/80 rounded-2xl ${compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-4 sm:p-5 space-y-3.5'}`}>
       
       {/* 1. Header: Section title and Language switch */}
       <div className="flex items-center justify-between">

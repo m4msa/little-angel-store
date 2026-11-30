@@ -99,7 +99,7 @@ export default function CartView({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
+    <div className="storefront-cart max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
       {safeCart.length === 0 ? (
         /* Empty State */
         <div className="bg-white rounded-3xl p-8 sm:p-14 border border-slate-200/80 shadow-xs text-center space-y-4 max-w-lg mx-auto">
@@ -129,7 +129,7 @@ export default function CartView({
           {/* Products Column */}
           <div className="lg:col-span-2 space-y-4">
             {/* Free Shipping Progress */}
-            <div className="bg-white p-4 rounded-2xl border border-pink-100 shadow-xs space-y-2">
+            <div className="shipping-progress-box bg-white p-4 rounded-2xl border border-pink-100 shadow-xs space-y-2">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-slate-700 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#DF7E93]" />
@@ -145,9 +145,9 @@ export default function CartView({
                 </span>
                 <span className="text-[#DF7E93] font-black">{freeShippingProgress}%</span>
               </div>
-              <div className="w-full bg-pink-100/70 h-2 rounded-full overflow-hidden">
+              <div className="shipping-progress-bar w-full bg-pink-100/70 h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-gradient-to-r from-[#DF7E93] to-pink-500 h-full rounded-full transition-all duration-500"
+                  className="shipping-progress-fill bg-gradient-to-r from-[#DF7E93] to-pink-500 h-full rounded-full transition-all duration-500"
                   style={{ width: `${freeShippingProgress}%` }}
                 />
               </div>
@@ -279,7 +279,7 @@ export default function CartView({
               </div>
 
               {appliedCoupon ? (
-                <div className="flex items-center justify-between text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 font-bold">
+                <div className="coupon-applied-box flex items-center justify-between text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 font-bold">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     <span>تم تفعيل الكوبون ({appliedCoupon}) خصم {discountPercent}%</span>
@@ -309,7 +309,7 @@ export default function CartView({
                     />
                     <button
                       type="submit"
-                      className="bg-[#DF7E93] hover:bg-[#d56b82] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95"
+                      className="coupon-apply-btn bg-[#DF7E93] hover:bg-[#d56b82] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all active:scale-95"
                     >
                       تطبيق
                     </button>
@@ -337,7 +337,7 @@ export default function CartView({
                 </div>
 
                 {appliedCoupon && discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
+                  <div className="coupon-discount-line flex justify-between text-emerald-600 font-bold">
                     <span>الخصم المطبق ({discountPercent}%)</span>
                     <span>-{discountAmount} ر.س</span>
                   </div>
@@ -363,7 +363,7 @@ export default function CartView({
               <button
                 type="button"
                 onClick={onProceedCheckout}
-                className="w-full bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] hover:opacity-95 text-white font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+                className="checkout-cta-btn w-full bg-gradient-to-r from-[#DF7E93] via-[#E88E9F] to-[#DF7E93] hover:opacity-95 text-white font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
               >
                 <span>إتمام الطلب والدفع</span>
                 <ArrowLeft className="w-4 h-4" />

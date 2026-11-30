@@ -131,7 +131,7 @@ export default function AdminPanel({
     snapchatUrl: storeSettings?.snapchatUrl || 'https://snapchat.com'
   });
 
-  const [activeColorSection, setActiveColorSection] = useState('storefront');
+  const [activeColorSection, setActiveColorSection] = useState('storefront_layout');
   const [activeColorSlot, setActiveColorSlot] = useState('headerBgColor');
 
   useEffect(() => {
@@ -1852,7 +1852,10 @@ export default function AdminPanel({
               const adminContrast = getContrastRatio(settingsForm.adminTextColor, settingsForm.adminCardBgColor);
               const storeContrast = getContrastRatio(settingsForm.textPrimaryColor, settingsForm.cardBgColor);
               const authContrast = getContrastRatio(settingsForm.authTextColor, settingsForm.authCardBgColor);
-              const hasLowContrast = adminContrast < 2.2 || storeContrast < 2.2 || authContrast < 2.2;
+              const cardContrast = getContrastRatio(settingsForm.productCardTitleColor, settingsForm.productCardBgColor);
+              const innerContrast = getContrastRatio(settingsForm.productInnerTitleColor, settingsForm.productInnerBgColor);
+              const revContrast = getContrastRatio(settingsForm.reviewTextColor, settingsForm.reviewCardBgColor);
+              const hasLowContrast = adminContrast < 2.2 || storeContrast < 2.2 || authContrast < 2.2 || cardContrast < 2.2 || innerContrast < 2.2 || revContrast < 2.2;
 
               return (
                 <div className="bg-slate-50 p-4 sm:p-5 rounded-3xl border border-slate-200 space-y-5">
@@ -1879,45 +1882,61 @@ export default function AdminPanel({
                     </button>
                   </div>
 
-                  {/* Scope Section Tabs (Storefront | Auth Login | Admin Panel) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200">
-                    {THEME_COLOR_SECTIONS.map((sec) => {
-                      const isActiveSec = sec.id === activeColorSection;
-                      return (
-                        <button
-                          key={sec.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveColorSection(sec.id);
-                            if (sec.controls[0]) {
-                              setActiveColorSlot(sec.controls[0].key);
-                            }
-                          }}
-                          className={`px-3 py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                            isActiveSec
-                              ? 'bg-[#DF7E93] text-white shadow-sm'
-                              : 'text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <span className="truncate">{sec.title}</span>
-                          <span
-                            data-theme-exempt="true"
-                            className={`theme-exempt text-[10px] px-2 py-0.5 rounded-full font-mono font-bold shrink-0 ${
-                              isActiveSec ? 'bg-black/25 text-white' : 'bg-slate-200 text-slate-700'
+                  {/* 10 Separated Independent Color Sections */}
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-black text-slate-600 block px-1">
+                      اختر القسم المراد تخصيصه (كل قسم منفصل تماماً ومستقل عن الآخر):
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 bg-white p-2 rounded-2xl border border-slate-200">
+                      {THEME_COLOR_SECTIONS.map((sec) => {
+                        const isActiveSec = sec.id === activeColorSection;
+                        return (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveColorSection(sec.id);
+                              if (sec.controls[0]) {
+                                setActiveColorSlot(sec.controls[0].key);
+                              }
+                            }}
+                            className={`px-2.5 py-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-between gap-1.5 cursor-pointer text-right ${
+                              isActiveSec
+                                ? 'bg-[#DF7E93] text-white shadow-sm'
+                                : 'text-slate-700 hover:bg-slate-50 border border-slate-100'
                             }`}
                           >
-                            {sec.controls.length}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <span className="truncate">{sec.shortTitle || sec.title}</span>
+                            <span
+                              data-theme-exempt="true"
+                              className={`theme-exempt text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
+                                isActiveSec ? 'bg-black/25 text-white' : 'bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {sec.controls.length}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <p className="text-[11px] font-bold text-slate-500 px-1">
-                    {currentSection.subtitle}
-                  </p>
+                  {/* Active Section Title + Explanation */}
+                  <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h5 className="text-xs sm:text-sm font-black text-slate-900">
+                        {currentSection.title}
+                      </h5>
+                      <span className="text-[10px] font-bold text-slate-500 shrink-0">
+                        {currentSection.controls.length} عنصر تحكم مستقل
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {currentSection.subtitle}
+                    </p>
+                  </div>
 
-                  {/* Element Selector Buttons Grid */}
+                  {/* Element Selector Buttons Grid (Each button carries clear explanation underneath) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {currentSection.controls.map((ctrl) => {
                       const val = settingsForm[ctrl.key] || DEFAULT_THEME_COLORS[ctrl.key];
@@ -1927,34 +1946,34 @@ export default function AdminPanel({
                           key={ctrl.key}
                           type="button"
                           onClick={() => setActiveColorSlot(ctrl.key)}
-                          className={`p-3 rounded-2xl border text-right transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
+                          className={`p-3 rounded-2xl border text-right transition-all flex flex-col justify-between gap-2 cursor-pointer ${
                             isSelected
                               ? 'bg-white border-[#DF7E93] ring-2 ring-[#DF7E93]/30 shadow-sm'
                               : 'bg-white border-slate-200 hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              data-theme-exempt="true"
-                              className="theme-exempt w-8 h-8 rounded-xl border border-slate-300 shadow-2xs shrink-0"
-                              style={{ backgroundColor: val }}
-                            />
-                            <div className="min-w-0">
-                              <span className="block text-xs font-black text-slate-800 truncate">
+                          <div className="flex items-start justify-between gap-2 w-full">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                data-theme-exempt="true"
+                                className="theme-exempt w-7 h-7 rounded-xl border border-slate-300 shadow-2xs shrink-0"
+                                style={{ backgroundColor: val }}
+                              />
+                              <span className="text-xs font-black text-slate-800 leading-snug">
                                 {ctrl.label}
                               </span>
-                              <span className="block text-[10px] text-slate-500 truncate">
-                                {ctrl.hint}
-                              </span>
                             </div>
+                            <span
+                              data-theme-exempt="true"
+                              className="theme-exempt font-mono text-[10px] font-black bg-slate-100 text-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 shrink-0"
+                              dir="ltr"
+                            >
+                              {val}
+                            </span>
                           </div>
-                          <span
-                            data-theme-exempt="true"
-                            className="theme-exempt font-mono text-[10px] font-black bg-slate-100 text-slate-800 px-2 py-1 rounded-lg border border-slate-200 shrink-0"
-                            dir="ltr"
-                          >
-                            {val}
-                          </span>
+                          <p className="text-[10px] text-slate-500 leading-relaxed font-medium text-right w-full border-t border-slate-100 pt-1.5">
+                            {ctrl.hint}
+                          </p>
                         </button>
                       );
                     })}
@@ -2035,260 +2054,257 @@ export default function AdminPanel({
                       />
                     </div>
 
-                    {/* Live Visual Preview */}
+                    {/* Live Visual Preview per Selected Section */}
                     <div
                       data-theme-exempt="true"
                       className="theme-exempt lg:col-span-5 bg-white rounded-2xl border-2 border-slate-200 p-3.5 space-y-3 shadow-xs"
                     >
                       <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                         <span className="text-xs font-black text-slate-900">
-                          معاينة حيّة ({currentSection.title.split(' ')[0]})
+                          معاينة حيّة ({currentSection.shortTitle || currentSection.title})
                         </span>
                         <span className="text-[10px] font-bold text-slate-500">
                           تتحدث لحظياً مع المربع
                         </span>
                       </div>
 
-                      {activeColorSection === 'storefront' && (
-                        <div
-                          className="rounded-2xl overflow-hidden border"
-                          style={{
-                            backgroundColor: settingsForm.storeBgColor,
-                            borderColor: settingsForm.borderColor
-                          }}
-                        >
-                          {/* Mock Header */}
-                          <div
-                            className="px-3 py-2 flex items-center justify-between text-[11px] font-black"
-                            style={{
-                              background: `linear-gradient(to right, ${settingsForm.headerBgColor}, ${settingsForm.secondaryColor}, ${settingsForm.headerBgColor})`,
-                              color: settingsForm.headerTextColor
-                            }}
-                          >
+                      {activeColorSection === 'storefront_layout' && (
+                        <div className="rounded-2xl overflow-hidden border" style={{ backgroundColor: settingsForm.storeBgColor, borderColor: settingsForm.borderColor }}>
+                          <div className="px-3 py-2 flex items-center justify-between text-[11px] font-black" style={{ background: `linear-gradient(to right, ${settingsForm.headerBgColor}, ${settingsForm.secondaryColor}, ${settingsForm.headerBgColor})`, color: settingsForm.headerTextColor }}>
                             <span>☰ القائمة</span>
                             <span>{settingsForm.storeName || 'الملاك الصغير'}</span>
                             <span>🛒 2</span>
                           </div>
-                          {/* Mock Announcement */}
-                          <div
-                            className="px-2 py-1 text-[10px] font-bold text-center"
-                            style={{
-                              backgroundColor: settingsForm.announcementBgColor,
-                              color: settingsForm.announcementTextColor
-                            }}
-                          >
+                          <div className="px-2 py-1 text-[10px] font-bold text-center" style={{ backgroundColor: settingsForm.announcementBgColor, color: settingsForm.announcementTextColor }}>
                             ✨ {settingsForm.announcementText?.slice(0, 36) || 'شحن مجاني للطلبات'}
                           </div>
-                          {/* Mock SubHeader */}
-                          <div
-                            className="px-3 py-1.5 text-[10px] font-bold flex items-center gap-3 border-b"
-                            style={{
-                              backgroundColor: settingsForm.subHeaderBgColor,
-                              color: settingsForm.subHeaderTextColor,
-                              borderColor: settingsForm.borderColor
-                            }}
-                          >
-                            <span>الرئيسية</span>
-                            <span>الأقسام</span>
-                            <span>المفضلة</span>
+                          <div className="px-3 py-1.5 text-[10px] font-bold flex items-center gap-3 border-b" style={{ backgroundColor: settingsForm.subHeaderBgColor, color: settingsForm.subHeaderTextColor, borderColor: settingsForm.borderColor }}>
+                            <span>الرئيسية</span><span>الأقسام</span><span>المفضلة</span>
                           </div>
-                          {/* Mock Sidebar + Product Card Split */}
-                          <div className="p-2.5 grid grid-cols-12 gap-2">
-                            <div
-                              className="col-span-4 rounded-xl p-2 border text-[10px] font-bold space-y-1"
-                              style={{
-                                backgroundColor: settingsForm.sidebarBgColor,
-                                color: settingsForm.sidebarTextColor,
-                                borderColor: settingsForm.borderColor
-                              }}
-                            >
-                              <div className="opacity-70 text-[9px]">القائمة الجانبية</div>
-                              <div>• أطقم استقبال</div>
-                              <div>• سلة التسوق</div>
-                            </div>
-                            <div
-                              className="col-span-8 rounded-xl p-2.5 border space-y-1.5"
-                              style={{
-                                backgroundColor: settingsForm.cardBgColor,
-                                borderColor: settingsForm.borderColor
-                              }}
-                            >
-                              <div
-                                className="h-10 rounded-lg flex items-center justify-center text-[10px] font-bold"
-                                style={{
-                                  backgroundColor: settingsForm.surfaceAltBgColor,
-                                  color: settingsForm.textSecondaryColor
-                                }}
-                              >
-                                بطاقة منتج
-                              </div>
-                              <div
-                                className="text-xs font-black truncate"
-                                style={{ color: settingsForm.textPrimaryColor }}
-                              >
-                                طقم استقبال ملكي فاخر
-                              </div>
-                              <div
-                                className="text-[10px] truncate"
-                                style={{ color: settingsForm.textSecondaryColor }}
-                              >
-                                وصف فرعي للمنتج وخامته
-                              </div>
+                          <div className="p-3">
+                            <div className="rounded-xl p-3 border space-y-2" style={{ backgroundColor: settingsForm.cardBgColor, borderColor: settingsForm.borderColor }}>
+                              <div className="text-xs font-black" style={{ color: settingsForm.textPrimaryColor }}>عنوان رئيسي للمحتوى العام</div>
+                              <div className="text-[10px]" style={{ color: settingsForm.textSecondaryColor }}>نص فرعي وتوضيحي للمتجر</div>
+                              <div className="rounded-lg px-2.5 py-1.5 text-[10px]" style={{ backgroundColor: settingsForm.surfaceAltBgColor, color: settingsForm.textSecondaryColor }}>حقل بحث أو مربع فرعي</div>
                               <div className="flex items-center justify-between pt-1">
-                                <span
-                                  className="text-xs font-black"
-                                  style={{ color: settingsForm.accentColor }}
-                                >
-                                  249 ر.س
-                                </span>
-                                <span
-                                  className="px-2.5 py-1 rounded-lg text-[10px] font-black"
-                                  style={{
-                                    backgroundColor: settingsForm.buttonBgColor,
-                                    color: settingsForm.buttonTextColor
-                                  }}
-                                >
-                                  أضف للسلة
-                                </span>
+                                <span className="text-[11px] font-black" style={{ color: settingsForm.accentColor }}>#تمييز ورابط</span>
+                                <span className="px-3 py-1 rounded-lg text-[10px] font-black" style={{ backgroundColor: settingsForm.buttonBgColor, color: settingsForm.buttonTextColor }}>زر عام</span>
                               </div>
                             </div>
                           </div>
-                          {/* Mock Mobile Bottom & Footer */}
-                          <div
-                            className="px-3 py-1.5 text-[10px] font-bold text-center border-t"
-                            style={{
-                              backgroundColor: settingsForm.footerBgColor,
-                              color: settingsForm.footerTextColor,
-                              borderColor: settingsForm.borderColor
-                            }}
-                          >
-                            الشريط السفلي للمتجر (Footer)
+                          <div className="px-3 py-1.5 text-[10px] font-bold text-center border-t" style={{ backgroundColor: settingsForm.footerBgColor, color: settingsForm.footerTextColor, borderColor: settingsForm.borderColor }}>الشريط السفلي للمتجر (Footer)</div>
+                          <div className="px-3 py-1.5 text-[10px] font-black flex justify-around" style={{ backgroundColor: settingsForm.mobileNavBgColor, color: settingsForm.mobileNavTextColor }}>
+                            <span>الرئيسية</span><span>الأقسام</span><span>السلة</span><span>حسابي</span>
                           </div>
-                          <div
-                            className="px-3 py-1.5 text-[10px] font-black flex justify-around"
-                            style={{
-                              backgroundColor: settingsForm.mobileNavBgColor,
-                              color: settingsForm.mobileNavTextColor
-                            }}
-                          >
-                            <span>الرئيسية</span>
-                            <span>الأقسام</span>
-                            <span>السلة</span>
-                            <span>حسابي</span>
+                        </div>
+                      )}
+
+                      {activeColorSection === 'hero_categories' && (
+                        <div className="rounded-2xl p-3 space-y-3 border" style={{ backgroundColor: settingsForm.heroSectionBgColor, borderColor: settingsForm.categoryCardBorderColor }}>
+                          <div className="rounded-2xl p-3.5 bg-slate-900 text-white space-y-2">
+                            <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.heroBadgeBgColor, color: settingsForm.heroBadgeTextColor }}>تشكيلة المواليد</span>
+                            <div className="text-xs font-black text-white">أرقى أطقم الاستقبال الملكية</div>
+                            <div className="flex items-center justify-between pt-1">
+                              <span className="text-[10px] font-bold px-3 py-1 rounded-xl" style={{ backgroundColor: settingsForm.heroBtnBgColor, color: settingsForm.heroBtnTextColor }}>تسوقي الآن ←</span>
+                              <div className="flex gap-1">
+                                <span className="w-5 h-1.5 rounded-full" style={{ backgroundColor: settingsForm.heroDotActiveColor }} />
+                                <span className="w-1.5 h-1.5 rounded-full bg-white/60" />
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-center space-y-1">
+                            <div className="text-xs font-black" style={{ color: settingsForm.categoryTitleColor }}>الأقسام الرئيسية</div>
+                            <div className="w-10 h-1 mx-auto rounded-full" style={{ backgroundColor: settingsForm.categoryUnderlineColor }} />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {['أطقم استقبال', 'مهادات'].map((cat) => (
+                              <div key={cat} className="rounded-xl p-2 bg-white border-2 text-center space-y-1" style={{ borderColor: settingsForm.categoryCardBorderColor }}>
+                                <div className="h-8 rounded-lg bg-slate-100" />
+                                <span className="text-[10px] font-bold block" style={{ color: settingsForm.categoryTitleColor }}>{cat}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeColorSection === 'stories' && (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-center gap-4 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                            {['أطقم ملكية', 'مهادات'].map((lbl) => (
+                              <div key={lbl} className="flex flex-col items-center gap-1">
+                                <div className="w-12 h-12 rounded-full p-0.5" style={{ background: `linear-gradient(135deg, ${settingsForm.storyRingColor}, ${settingsForm.storyRingSecondaryColor})` }}>
+                                  <div className="w-full h-full rounded-full bg-slate-200 border-2 border-white" />
+                                </div>
+                                <span className="text-[10px] font-bold" style={{ color: settingsForm.storyLabelColor }}>{lbl}</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="rounded-2xl p-3.5 text-white space-y-3 border border-slate-700" style={{ backgroundColor: settingsForm.storyModalBgColor }}>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-black text-white">الملاك الصغير</span>
+                              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.storyBadgeBgColor, color: settingsForm.storyBadgeTextColor }}>Story</span>
+                            </div>
+                            <div className="text-center space-y-1 py-2">
+                              <div className="text-xs font-black text-white">بكج روز بيبي الفاخر</div>
+                              <div className="text-xs font-black" style={{ color: settingsForm.storyPriceTextColor }}>249 ر.س</div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.storyCartBtnBgColor, color: settingsForm.storyCartBtnTextColor }}>أضيفي للسلة</span>
+                              <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.storyShopBtnBgColor, color: settingsForm.storyShopBtnTextColor }}>تسوقي القسم</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {activeColorSection === 'product_cards' && (
+                        <div className="rounded-2xl p-3 border space-y-2.5 max-w-[230px] mx-auto" style={{ backgroundColor: settingsForm.productCardBgColor, borderColor: settingsForm.productCardBorderColor }}>
+                          <div className="h-20 rounded-xl bg-slate-100 relative flex items-center justify-center">
+                            <span className="text-[10px] text-slate-500 font-bold">صورة المنتج</span>
+                            <span className="absolute top-2 right-2 text-xs font-black" style={{ color: settingsForm.productCardFavColor }}>♥</span>
+                          </div>
+                          <div className="text-xs font-black text-center truncate" style={{ color: settingsForm.productCardTitleColor }}>طقم استقبال ملكي 7 قطع</div>
+                          <div className="flex items-center justify-center gap-0.5 text-xs">
+                            <span style={{ color: settingsForm.productCardStarColor }}>★★★★</span>
+                            <span style={{ color: settingsForm.productCardStarEmptyColor }}>★</span>
+                          </div>
+                          <div className="text-center">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.productCardTagBgColor, color: settingsForm.productCardTagTextColor }}>تطريز الاسم مجاناً</span>
+                          </div>
+                          <div className="text-center text-sm font-black" style={{ color: settingsForm.productCardPriceColor }}>249 ر.س</div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.productCardBtnBgColor, color: settingsForm.productCardBtnTextColor }}>أضف للسلة</span>
+                            <span className="py-1.5 rounded-xl text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.productCardAddedBgColor, color: settingsForm.productCardBtnTextColor }}>تمت الإضافة</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {activeColorSection === 'product_inner' && (
+                        <div className="rounded-2xl p-3 border space-y-2.5" style={{ backgroundColor: settingsForm.productInnerBgColor, borderColor: settingsForm.productInnerBorderColor }}>
+                          <div className="text-xs font-black" style={{ color: settingsForm.productInnerTitleColor }}>طقم استقبال روز بيبي (من الداخل)</div>
+                          <div className="text-[10px]" style={{ color: settingsForm.productInnerDescColor }}>وصف المنتج ومواصفات القطن 100%</div>
+                          <div className="flex items-center gap-1 text-xs" style={{ color: settingsForm.productInnerStarColor }}>★★★★★</div>
+                          <div className="p-2 rounded-xl border flex items-center justify-between" style={{ backgroundColor: settingsForm.productInnerPriceBoxBgColor, borderColor: settingsForm.productInnerBorderColor }}>
+                            <span className="text-sm font-black" style={{ color: settingsForm.productInnerPriceColor }}>249 ر.س</span>
+                            <span className="text-[9px] font-bold px-2 py-0.5 rounded-lg border" style={{ backgroundColor: settingsForm.productInnerTaxBgColor, color: settingsForm.productInnerTaxTextColor }}>شامل الضريبة</span>
+                          </div>
+                          <div className="p-2 rounded-xl border flex items-center justify-between" style={{ backgroundColor: settingsForm.embroideryBoxBgColor, borderColor: settingsForm.embroideryBoxBorderColor }}>
+                            <span className="text-[10px] font-bold" style={{ color: settingsForm.embroideryAccentColor }}>تطريز اسم المولود مجاناً</span>
+                            <span className="px-2 py-0.5 rounded-md text-[9px] font-bold text-white" style={{ backgroundColor: settingsForm.embroideryAccentColor }}>عربي</span>
+                          </div>
+                          <div className="flex gap-1.5">
+                            <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold" style={{ backgroundColor: settingsForm.productInnerOptionSelectedBgColor, color: settingsForm.productInnerOptionSelectedTextColor }}>مقاس مختار</span>
+                            <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold flex-1 text-center" style={{ backgroundColor: settingsForm.productInnerAddCartBgColor, color: settingsForm.productInnerAddCartTextColor }}>إضافة للسلة</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <span className="py-1.5 rounded-xl text-[10px] font-bold text-center" style={{ backgroundColor: settingsForm.instantBuyBtnBgColor, color: settingsForm.instantBuyBtnTextColor }}>شراء فوري الآن</span>
+                            <span className="py-1.5 rounded-xl text-[10px] font-bold text-center border" style={{ backgroundColor: settingsForm.whatsappBtnBgColor, color: settingsForm.whatsappBtnTextColor, borderColor: settingsForm.whatsappBtnBorderColor }}>واتساب سريع</span>
+                          </div>
+                          <div className="p-2 rounded-xl text-center text-[10px] font-bold" style={{ backgroundColor: settingsForm.productInnerTrustBgColor, color: settingsForm.productInnerTrustTextColor }}>
+                            شحن سريع • قطن أصلي 100% • استرجاع ميسر
+                          </div>
+                        </div>
+                      )}
+
+                      {activeColorSection === 'discounts_coupons' && (
+                        <div className="space-y-2.5 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                          <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200">
+                            <span className="text-xs font-bold line-through" style={{ color: settingsForm.oldPriceTextColor }}>320 ر.س</span>
+                            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.discountBadgeBgColor, color: settingsForm.discountBadgeTextColor }}>وفر 22%</span>
+                          </div>
+                          <div className="p-2.5 rounded-xl space-y-1.5" style={{ backgroundColor: settingsForm.freeShippingBoxBgColor }}>
+                            <div className="text-[10px] font-bold" style={{ color: settingsForm.freeShippingBarFillColor }}>التقدم نحو الشحن المجاني (75%)</div>
+                            <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: settingsForm.freeShippingBarBgColor }}>
+                              <div className="w-3/4 h-full rounded-full" style={{ backgroundColor: settingsForm.freeShippingBarFillColor }} />
+                            </div>
+                          </div>
+                          <div className="flex gap-1.5">
+                            <div className="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-[10px] font-mono font-bold text-slate-600">FIRST10</div>
+                            <span className="px-3 py-1.5 rounded-xl text-[10px] font-black" style={{ backgroundColor: settingsForm.couponBtnBgColor, color: settingsForm.couponBtnTextColor }}>تطبيق</span>
+                          </div>
+                          <div className="p-2 rounded-xl text-[10px] font-bold text-center" style={{ backgroundColor: settingsForm.couponAppliedBgColor, color: settingsForm.couponAppliedTextColor }}>
+                            ✓ تم تفعيل الكوبون خصم 10%
+                          </div>
+                        </div>
+                      )}
+
+                      {activeColorSection === 'reviews_section' && (
+                        <div className="space-y-2.5">
+                          <div className="text-center">
+                            <span className="inline-block px-4 py-1.5 rounded-full text-[10px] font-black" style={{ backgroundColor: settingsForm.reviewsAddBtnBgColor, color: settingsForm.reviewsAddBtnTextColor }}>أضف تقييمك وتجربتك ⭐</span>
+                          </div>
+                          <div className="rounded-2xl p-3 border space-y-2" style={{ backgroundColor: settingsForm.reviewCardBgColor, borderColor: settingsForm.reviewCardBorderColor }}>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <span className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black" style={{ backgroundColor: settingsForm.reviewAvatarBgColor, color: settingsForm.reviewAvatarTextColor }}>ن</span>
+                                <div>
+                                  <div className="text-xs font-black" style={{ color: settingsForm.reviewAuthorColor }}>نورة الشمري</div>
+                                  <div className="text-[9px]" style={{ color: settingsForm.reviewDateColor }}>الرياض • منذ يومين</div>
+                                </div>
+                              </div>
+                              <span className="text-xs" style={{ color: settingsForm.reviewStarColor }}>★★★★★</span>
+                            </div>
+                            <p className="text-[10px] leading-relaxed" style={{ color: settingsForm.reviewTextColor }}>"الخامة جداً ناعمة والتطريز بالاسم فخم والتوصيل سريع جداً."</p>
+                            <div className="pt-1.5 border-t flex justify-between text-[10px] font-bold" style={{ borderColor: settingsForm.reviewCardBorderColor }}>
+                              <span style={{ color: settingsForm.reviewProductLinkColor }}>عرض المنتج المرتبط ←</span>
+                              <span style={{ color: settingsForm.reviewProductLinkColor }}>قراءة المزيد...</span>
+                            </div>
+                          </div>
+                          <div className="rounded-xl p-2 border border-slate-200 text-[10px] text-center" style={{ backgroundColor: settingsForm.reviewModalBgColor, color: settingsForm.reviewModalTextColor }}>
+                            معاينة خلفية ونص نافذة قراءة/كتابة التعليق
+                          </div>
+                        </div>
+                      )}
+
+                      {activeColorSection === 'cart_drawer_checkout' && (
+                        <div className="grid grid-cols-12 gap-2">
+                          <div className="col-span-5 rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between" style={{ backgroundColor: settingsForm.sidebarBgColor, color: settingsForm.sidebarTextColor }}>
+                            <div className="p-2 text-[10px] font-bold space-y-1">
+                              <div className="opacity-60 text-[9px]">القائمة الجانبية</div>
+                              <div>• الرئيسية</div>
+                              <div>• أطقم المواليد</div>
+                            </div>
+                            <div className="p-2 text-[9px] font-bold border-t border-slate-200" style={{ backgroundColor: settingsForm.sidebarFooterBgColor }}>تذييل الجانبية</div>
+                          </div>
+                          <div className="col-span-7 rounded-xl border border-slate-200 p-2.5 space-y-2" style={{ backgroundColor: settingsForm.cartBgColor, color: settingsForm.cartTextColor }}>
+                            <div className="text-xs font-black">ملخص السلة والدفع</div>
+                            <div className="flex justify-between text-[11px] font-black">
+                              <span>الإجمالي:</span>
+                              <span style={{ color: settingsForm.cartAccentColor }}>249 ر.س</span>
+                            </div>
+                            <div className="py-1.5 rounded-lg text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.checkoutBtnBgColor, color: settingsForm.checkoutBtnTextColor }}>تأكيد الطلب والدفع</div>
+                            <div className="py-1.5 rounded-lg text-[10px] font-black text-center" style={{ backgroundColor: settingsForm.checkoutWhatsappBgColor, color: settingsForm.checkoutWhatsappTextColor }}>إرسال الفاتورة واتساب</div>
                           </div>
                         </div>
                       )}
 
                       {activeColorSection === 'auth' && (
-                        <div
-                          className="rounded-2xl p-4 border"
-                          style={{
-                            backgroundColor: settingsForm.authPageBgColor,
-                            borderColor: settingsForm.borderColor
-                          }}
-                        >
-                          <div
-                            className="rounded-2xl p-4 space-y-2.5 shadow-sm border"
-                            style={{
-                              backgroundColor: settingsForm.authCardBgColor,
-                              borderColor: settingsForm.borderColor
-                            }}
-                          >
-                            <div
-                              className="text-sm font-black text-center"
-                              style={{ color: settingsForm.authTextColor }}
-                            >
-                              تسجيل الدخول
-                            </div>
-                            <div
-                              className="text-[10px] text-center"
-                              style={{ color: settingsForm.authSubTextColor }}
-                            >
-                              أدخلي بريدك أو رقم الجوال للمتابعة
-                            </div>
-                            <div
-                              className="rounded-xl px-3 py-2 text-[11px] font-bold border"
-                              style={{
-                                backgroundColor: settingsForm.authInputBgColor,
-                                color: settingsForm.authTextColor,
-                                borderColor: settingsForm.borderColor
-                              }}
-                            >
-                              sarah@gmail.com
-                            </div>
-                            <div
-                              className="rounded-xl py-2.5 text-center text-xs font-black"
-                              style={{
-                                backgroundColor: settingsForm.authButtonBgColor,
-                                color: settingsForm.authButtonTextColor
-                              }}
-                            >
-                              دخول آمن
-                            </div>
+                        <div className="rounded-2xl p-4 border" style={{ backgroundColor: settingsForm.authPageBgColor, borderColor: settingsForm.borderColor }}>
+                          <div className="rounded-2xl p-4 space-y-2.5 shadow-sm border" style={{ backgroundColor: settingsForm.authCardBgColor, borderColor: settingsForm.borderColor }}>
+                            <div className="text-sm font-black text-center" style={{ color: settingsForm.authTextColor }}>تسجيل الدخول</div>
+                            <div className="text-[10px] text-center" style={{ color: settingsForm.authSubTextColor }}>أدخلي بريدك أو رقم الجوال للمتابعة</div>
+                            <div className="rounded-xl px-3 py-2 text-[11px] font-bold border" style={{ backgroundColor: settingsForm.authInputBgColor, color: settingsForm.authTextColor, borderColor: settingsForm.borderColor }}>sarah@gmail.com</div>
+                            <div className="rounded-xl py-2.5 text-center text-xs font-black" style={{ backgroundColor: settingsForm.authButtonBgColor, color: settingsForm.authButtonTextColor }}>دخول آمن</div>
+                            <div className="text-[10px] font-bold text-center" style={{ color: settingsForm.authLinkColor }}>نسيت كلمة المرور / تسجيل عميل</div>
                           </div>
                         </div>
                       )}
 
                       {activeColorSection === 'admin' && (
-                        <div
-                          className="rounded-2xl p-3 space-y-2.5 border"
-                          style={{
-                            backgroundColor: settingsForm.adminBgColor,
-                            borderColor: settingsForm.adminBorderColor
-                          }}
-                        >
-                          <div
-                            className="rounded-xl p-2.5 border flex items-center justify-between"
-                            style={{
-                              backgroundColor: settingsForm.adminCardBgColor,
-                              borderColor: settingsForm.adminBorderColor
-                            }}
-                          >
+                        <div className="rounded-2xl p-3 space-y-2.5 border" style={{ backgroundColor: settingsForm.adminBgColor, borderColor: settingsForm.adminBorderColor }}>
+                          <div className="rounded-xl p-2 text-white text-[10px] font-black" style={{ backgroundColor: settingsForm.adminModalHeaderBgColor }}>ترويسة نوافذ الإدارة المنبثقة</div>
+                          <div className="rounded-xl p-2.5 border flex items-center justify-between" style={{ backgroundColor: settingsForm.adminCardBgColor, borderColor: settingsForm.adminBorderColor }}>
                             <div>
-                              <div className="text-xs font-black" style={{ color: settingsForm.adminTextColor }}>
-                                لوحة إدارة المتجر
-                              </div>
-                              <div className="text-[10px]" style={{ color: settingsForm.adminSubTextColor }}>
-                                تحكم شامل بالإحصائيات والألوان
-                              </div>
+                              <div className="text-xs font-black" style={{ color: settingsForm.adminTextColor }}>لوحة إدارة المتجر</div>
+                              <div className="text-[10px]" style={{ color: settingsForm.adminSubTextColor }}>تحكم شامل بالألوان</div>
                             </div>
-                            <span
-                              className="px-2.5 py-1 rounded-lg text-[10px] font-black"
-                              style={{
-                                backgroundColor: settingsForm.adminAccentColor,
-                                color: settingsForm.adminAccentTextColor
-                              }}
-                            >
-                              تبويب نشط
-                            </span>
+                            <span className="px-2.5 py-1 rounded-lg text-[10px] font-black" style={{ backgroundColor: settingsForm.adminAccentColor, color: settingsForm.adminAccentTextColor }}>تبويب نشط</span>
                           </div>
-                          <div
-                            className="rounded-xl p-2.5 border space-y-2"
-                            style={{
-                              backgroundColor: settingsForm.adminCardBgColor,
-                              borderColor: settingsForm.adminBorderColor
-                            }}
-                          >
-                            <div
-                              className="rounded-lg px-2.5 py-1.5 text-[10px] border"
-                              style={{
-                                backgroundColor: settingsForm.adminInputBgColor,
-                                color: settingsForm.adminTextColor,
-                                borderColor: settingsForm.adminBorderColor
-                              }}
-                            >
-                              حقل البحث أو التعديل...
-                            </div>
-                            <div className="flex justify-end">
-                              <span
-                                className="px-3 py-1 rounded-lg text-[10px] font-black"
-                                style={{
-                                  backgroundColor: settingsForm.adminAccentColor,
-                                  color: settingsForm.adminAccentTextColor
-                                }}
-                              >
-                                حفظ التعديلات
-                              </span>
+                          <div className="rounded-xl p-2.5 border space-y-2" style={{ backgroundColor: settingsForm.adminCardBgColor, borderColor: settingsForm.adminBorderColor }}>
+                            <div className="rounded-lg px-2.5 py-1.5 text-[10px] border" style={{ backgroundColor: settingsForm.adminInputBgColor, color: settingsForm.adminTextColor, borderColor: settingsForm.adminBorderColor }}>حقل البحث أو التعديل...</div>
+                            <div className="flex gap-1.5 justify-end">
+                              <span className="px-2 py-1 rounded-lg text-[9px] font-black text-white" style={{ backgroundColor: settingsForm.adminSecondaryBtnBgColor }}>إجراء مساعد</span>
+                              <span className="px-2 py-1 rounded-lg text-[9px] font-black text-white" style={{ backgroundColor: settingsForm.adminSuccessBtnBgColor }}>اعتماد وتفعيل</span>
+                              <span className="px-2.5 py-1 rounded-lg text-[9px] font-black" style={{ backgroundColor: settingsForm.adminAccentColor, color: settingsForm.adminAccentTextColor }}>حفظ</span>
                             </div>
                           </div>
                         </div>

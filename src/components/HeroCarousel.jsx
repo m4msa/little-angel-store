@@ -66,7 +66,7 @@ export default function HeroCarousel({ onExploreClick }) {
   const slide = slides[currentSlide];
 
   return (
-    <div className="relative w-full overflow-hidden bg-gradient-to-b from-pink-50/40 via-white to-slate-50 pt-2 pb-4 select-none">
+    <div className="storefront-hero relative w-full overflow-hidden bg-gradient-to-b from-pink-50/40 via-white to-slate-50 pt-2 pb-4 select-none">
       <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8">
         
         {/* Slide Frame with Soft Curves and Pure Drag/Swipe (No Arrows) */}
@@ -97,7 +97,7 @@ export default function HeroCarousel({ onExploreClick }) {
           {/* Slide Content */}
           <div className="relative z-10 p-6 sm:p-10 lg:p-14 max-w-xl text-white space-y-3 sm:space-y-4">
             
-            <div className="inline-flex items-center gap-1.5 bg-[#A32E45] text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm">
+            <div className="hero-badge inline-flex items-center gap-1.5 bg-[#A32E45] text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm">
               <span>{slide.badge}</span>
             </div>
 
@@ -113,7 +113,7 @@ export default function HeroCarousel({ onExploreClick }) {
               <button
                 type="button"
                 onClick={() => onExploreClick(slide.category)}
-                className="bg-[#A32E45] hover:bg-[#8F2338] text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-2xl shadow-md shadow-slate-950/40 flex items-center gap-2 hover:scale-105 active:scale-95 transition-all"
+                className="hero-cta-btn bg-[#A32E45] hover:bg-[#8F2338] text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-2xl shadow-md shadow-slate-950/40 flex items-center gap-2 hover:scale-105 active:scale-95 transition-all"
               >
                 <span>{slide.buttonText}</span>
                 <ArrowLeft className="w-4 h-4" />
@@ -134,7 +134,7 @@ export default function HeroCarousel({ onExploreClick }) {
               >
                 <span
                   className={`h-2 rounded-full transition-all duration-300 block ${
-                    currentSlide === idx ? 'w-8 bg-[#A32E45] shadow-xs ring-1 ring-white/80' : 'w-2.5 bg-white/70 hover:bg-white'
+                    currentSlide === idx ? 'hero-dot-active w-8 bg-[#A32E45] shadow-xs ring-1 ring-white/80' : 'w-2.5 bg-white/70 hover:bg-white'
                   }`}
                 />
               </button>

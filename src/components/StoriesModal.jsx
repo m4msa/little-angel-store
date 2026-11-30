@@ -260,7 +260,7 @@ export default function StoriesModal({
       {/* Story Card Container */}
       <div 
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-sm max-h-[92vh] h-[640px] rounded-3xl overflow-hidden shadow-2xl border border-white/20 flex flex-col justify-between bg-black transition-transform duration-75"
+        className="storefront-stories-modal relative w-full max-w-sm max-h-[92vh] h-[640px] rounded-3xl overflow-hidden shadow-2xl border border-white/20 flex flex-col justify-between bg-black transition-transform duration-75"
         style={{ 
           transform: dragOffsetY > 0 ? `translateY(${dragOffsetY}px)` : 'none',
           opacity: dragOffsetY > 0 ? Math.max(0.4, 1 - dragOffsetY / 300) : 1
@@ -327,7 +327,7 @@ export default function StoriesModal({
             <div>
               <p className="text-white text-xs font-black flex items-center gap-1.5">
                 <span>الملاك الصغير</span>
-                <span className="text-[10px] bg-[#DF7E93] text-white px-2 py-0.5 rounded-full font-bold">Story</span>
+                <span className="story-badge text-[10px] bg-[#DF7E93] text-white px-2 py-0.5 rounded-full font-bold">Story</span>
               </p>
               <span className="text-[11px] text-pink-200 font-bold block">{currentStory.tag}</span>
             </div>
@@ -376,7 +376,7 @@ export default function StoriesModal({
               {currentProduct.name || currentStory.title}
             </h3>
             {currentProduct.price && (
-              <p className="text-amber-300 font-extrabold text-sm drop-shadow">
+              <p className="story-price text-amber-300 font-extrabold text-sm drop-shadow">
                 {currentProduct.price} ر.س
               </p>
             )}
@@ -393,7 +393,7 @@ export default function StoriesModal({
                   e.stopPropagation();
                   onAddToCart(currentProduct);
                 }}
-                className="flex-1 bg-white hover:bg-pink-50 text-slate-900 text-xs font-black py-2.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                className="story-cart-btn flex-1 bg-white hover:bg-pink-50 text-slate-900 text-xs font-black py-2.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5"
               >
                 <ShoppingBag className="w-3.5 h-3.5 text-[#DF7E93]" />
                 <span>أضيفي للسلة</span>
@@ -408,7 +408,7 @@ export default function StoriesModal({
                   onSelectCategory(currentStory.categoryId);
                 }
               }}
-              className="flex-1 bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d56b82] hover:to-pink-600 text-white text-xs font-black py-2.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5"
+              className="story-shop-btn flex-1 bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d56b82] hover:to-pink-600 text-white text-xs font-black py-2.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5"
             >
               <span>تسوقي القسم</span>
               <ArrowLeft className="w-3.5 h-3.5" />

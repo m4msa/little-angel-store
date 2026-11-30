@@ -3,7 +3,7 @@ import { Truck, ShieldCheck, RefreshCw, CreditCard, Sparkles } from 'lucide-reac
 
 export default function Hero({ onExploreClick }) {
   return (
-    <div className="relative overflow-hidden bg-gradient-to-b from-brand-50/70 via-pink-50/40 to-slate-50 pt-6 pb-10 w-full">
+    <div className="storefront-hero relative overflow-hidden bg-gradient-to-b from-brand-50/70 via-pink-50/40 to-slate-50 pt-6 pb-10 w-full">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Banner Grid */}

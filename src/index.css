@@ -5,11 +5,10 @@
 :root {
   color-scheme: light dark;
 
-  /* Active viewport fallbacks */
   --active-page-bg: #FDF1F4;
   --active-page-text: #0F172A;
 
-  /* Storefront defaults */
+  /* 1. Storefront Chrome & Base */
   --store-header-bg: #DF7E93;
   --store-secondary: #E88E9F;
   --store-header-text: #FFFFFF;
@@ -17,23 +16,124 @@
   --store-announcement-text: #FFFFFF;
   --store-subheader-bg: #FFFFFF;
   --store-subheader-text: #334155;
-  --store-sidebar-bg: #FFFFFF;
-  --store-sidebar-text: #1E293B;
   --store-bg: #FDF1F4;
   --store-card-bg: #FFFFFF;
   --store-alt-bg: #F8FAFC;
   --store-border: #FCE7F3;
-  --store-button-bg: #DF7E93;
-  --store-button-text: #FFFFFF;
   --store-text-primary: #0F172A;
   --store-text-secondary: #64748B;
   --store-accent: #DF7E93;
+  --store-button-bg: #DF7E93;
+  --store-button-text: #FFFFFF;
   --store-mobilenav-bg: #DF7E93;
   --store-mobilenav-text: #FFFFFF;
   --store-footer-bg: #FCECEF;
   --store-footer-text: #334155;
 
-  /* Auth defaults */
+  /* 2. Hero & Visual Categories */
+  --hero-section-bg: #FDF1F4;
+  --hero-badge-bg: #A32E45;
+  --hero-badge-text: #FFFFFF;
+  --hero-btn-bg: #A32E45;
+  --hero-btn-text: #FFFFFF;
+  --hero-dot-active: #A32E45;
+  --cat-title: #0F172A;
+  --cat-underline: #DF7E93;
+  --cat-card-border: #E2E8F0;
+
+  /* 3. Stories */
+  --story-ring: #DF7E93;
+  --story-ring-2: #FDA4AF;
+  --story-label: #334155;
+  --story-modal-bg: #000000;
+  --story-badge-bg: #DF7E93;
+  --story-badge-text: #FFFFFF;
+  --story-price: #FCD34D;
+  --story-cart-btn-bg: #FFFFFF;
+  --story-cart-btn-text: #0F172A;
+  --story-shop-btn-bg: #DF7E93;
+  --story-shop-btn-text: #FFFFFF;
+
+  /* 4. External Product Cards */
+  --pcard-bg: #FFFFFF;
+  --pcard-border: #E2E8F0;
+  --pcard-title: #1E293B;
+  --pcard-price: #DF7E93;
+  --pcard-star: #FBBF24;
+  --pcard-star-empty: #E2E8F0;
+  --pcard-fav: #F43F5E;
+  --pcard-tag-bg: #FDF2F8;
+  --pcard-tag-text: #64748B;
+  --pcard-btn-bg: #DF7E93;
+  --pcard-btn-text: #FFFFFF;
+  --pcard-added-bg: #059669;
+
+  /* 5. Inner Product Page */
+  --pinner-bg: #FFFFFF;
+  --pinner-border: #FCE7F3;
+  --pinner-title: #0F172A;
+  --pinner-desc: #475569;
+  --pinner-price-box-bg: #FFF5F7;
+  --pinner-price: #DF7E93;
+  --pinner-tax-bg: #FFFFFF;
+  --pinner-tax-text: #047857;
+  --pinner-star: #FBBF24;
+  --embroidery-bg: #FDF2F8;
+  --embroidery-border: #FBCFE8;
+  --embroidery-accent: #DF7E93;
+  --pinner-opt-bg: #0F172A;
+  --pinner-opt-text: #FFFFFF;
+  --pinner-cart-bg: #DF7E93;
+  --pinner-cart-text: #FFFFFF;
+  --pinner-added-bg: #059669;
+  --pinner-buy-bg: #0B7D52;
+  --pinner-buy-text: #FFFFFF;
+  --pinner-wa-bg: #ECFDF5;
+  --pinner-wa-text: #065F46;
+  --pinner-wa-border: #A7F3D0;
+  --pinner-trust-bg: #F8FAFC;
+  --pinner-trust-text: #334155;
+
+  /* 6. Discounts & Coupons */
+  --disc-badge-bg: #F43F5E;
+  --disc-badge-text: #FFFFFF;
+  --disc-old-price: #94A3B8;
+  --disc-shipping-bg: #FDF2F8;
+  --disc-shipping-bar-bg: #FCE7F3;
+  --disc-shipping-fill: #DF7E93;
+  --disc-coupon-btn-bg: #DF7E93;
+  --disc-coupon-btn-text: #FFFFFF;
+  --disc-coupon-ok-bg: #ECFDF5;
+  --disc-coupon-ok-text: #047857;
+
+  /* 7. Review Cards */
+  --rev-add-btn-bg: #DF7E93;
+  --rev-add-btn-text: #FFFFFF;
+  --rev-card-bg: #FFFFFF;
+  --rev-card-border: #E2E8F0;
+  --rev-avatar-bg: #FDF2F8;
+  --rev-avatar-text: #DF7E93;
+  --rev-star: #FBBF24;
+  --rev-author: #0F172A;
+  --rev-text: #334155;
+  --rev-date: #64748B;
+  --rev-link: #8F2338;
+  --rev-modal-bg: #FFFFFF;
+  --rev-modal-text: #1E293B;
+
+  /* 8. Sidebar, Cart & Checkout */
+  --store-sidebar-bg: #FFFFFF;
+  --store-sidebar-text: #1E293B;
+  --store-sidebar-footer-bg: #F8FAFC;
+  --cart-bg: #FFFFFF;
+  --cart-text: #0F172A;
+  --cart-accent: #DF7E93;
+  --checkout-btn-bg: #DF7E93;
+  --checkout-btn-text: #FFFFFF;
+  --checkout-wa-bg: #059669;
+  --checkout-wa-text: #FFFFFF;
+
+  /* 9. Auth / Login */
   --auth-page-bg: #FDF1F4;
   --auth-card-bg: #FFFFFF;
   --auth-input-bg: #F8FAFC;
@@ -41,8 +141,9 @@
   --auth-subtext: #64748B;
   --auth-button-bg: #DF7E93;
   --auth-button-text: #FFFFFF;
+  --auth-link: #DF7E93;
 
-  /* Admin defaults */
+  /* 10. Admin Panel */
   --admin-bg: #F8FAFC;
   --admin-card-bg: #FFFFFF;
   --admin-input-bg: #F8FAFC;
@@ -51,6 +152,9 @@
   --admin-subtext: #64748B;
   --admin-accent: #DF7E93;
   --admin-accent-text: #FFFFFF;
+  --admin-modal-header-bg: #0F172A;
+  --admin-success-bg: #059669;
+  --admin-secondary-bg: #4F46E5;
 }
 
 @layer base {
@@ -73,7 +177,7 @@
   }
 }
 
-/* Prevent Samsung Internet and mobile browsers from auto-inverting custom theme colors */
+/* Prevent mobile browsers from auto-inverting custom theme colors */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: light dark !important;
@@ -86,7 +190,7 @@
 }
 
 /* =========================================================================
-   UNIFIED SCOPED THEME ENGINE (Storefront + Auth/Login + Admin Panel 100%)
+   1. CORE ROOT SCOPES (Storefront Base | Auth | Admin)
    ========================================================================= */
 
 .storefront-themed {
@@ -102,16 +206,6 @@
   background: var(--s-bg) !important;
   background-color: var(--s-bg) !important;
   color: var(--s-text);
-}
-
-.storefront-themed .storefront-sidebar {
-  --s-bg: var(--store-sidebar-bg);
-  --s-card: var(--store-sidebar-bg);
-  --s-alt: color-mix(in srgb, var(--store-sidebar-text) 7%, var(--store-sidebar-bg));
-  --s-text: var(--store-sidebar-text);
-  --s-subtext: color-mix(in srgb, var(--store-sidebar-text) 72%, var(--store-sidebar-bg));
-  background-color: var(--store-sidebar-bg) !important;
-  color: var(--store-sidebar-text) !important;
 }
 
 .storefront-themed .storefront-subheader {
@@ -180,6 +274,47 @@
   color: var(--store-footer-text) !important;
 }
 
+/* Section 8: Sidebar, Cart Drawer, Cart Page & Checkout */
+.storefront-themed .storefront-sidebar {
+  --s-bg: var(--store-sidebar-bg);
+  --s-card: var(--store-sidebar-bg);
+  --s-alt: color-mix(in srgb, var(--store-sidebar-text) 7%, var(--store-sidebar-bg));
+  --s-text: var(--store-sidebar-text);
+  --s-subtext: color-mix(in srgb, var(--store-sidebar-text) 72%, var(--store-sidebar-bg));
+  background-color: var(--store-sidebar-bg) !important;
+  color: var(--store-sidebar-text) !important;
+}
+
+.storefront-themed .storefront-sidebar .sidebar-footer-area {
+  background-color: var(--store-sidebar-footer-bg) !important;
+}
+
+.storefront-themed .storefront-cart {
+  --s-card: var(--cart-bg);
+  --s-text: var(--cart-text);
+  --s-accent: var(--cart-accent);
+  --s-btn: var(--checkout-btn-bg);
+  --s-btn-text: var(--checkout-btn-text);
+}
+
+.storefront-themed .storefront-cart.bg-white,
+.storefront-themed .storefront-checkout.bg-white {
+  background-color: var(--cart-bg) !important;
+}
+
+.storefront-themed .checkout-cta-btn {
+  background: var(--checkout-btn-bg) !important;
+  background-image: none !important;
+  color: var(--checkout-btn-text) !important;
+}
+
+.storefront-themed .checkout-wa-btn,
+.storefront-themed .checkout-wa-btn * {
+  background-color: var(--checkout-wa-bg) !important;
+  color: var(--checkout-wa-text) !important;
+}
+
+/* Section 9: Auth & Login Pages */
 .auth-themed {
   --s-bg: var(--auth-page-bg);
   --s-card: var(--auth-card-bg);
@@ -189,13 +324,14 @@
   --s-btn-text: var(--auth-button-text);
   --s-text: var(--auth-text);
   --s-subtext: var(--auth-subtext);
-  --s-accent: var(--auth-button-bg);
+  --s-accent: var(--auth-link);
   background: var(--s-bg) !important;
   background-image: none !important;
   background-color: var(--s-bg) !important;
   color: var(--s-text);
 }
 
+/* Section 10: Admin Panel */
 .admin-themed {
   --s-bg: var(--admin-bg);
   --s-card: var(--admin-card-bg);
@@ -211,35 +347,30 @@
   color: var(--s-text);
 }
 
-/* Page Backgrounds within scopes */
+/* Base Surface & Typography Mappings within core scopes */
 :is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#FDF1F4\], .bg-\[\#FCECEF\], .bg-\[\#FCECEF\]\/90):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
   background-color: var(--s-bg) !important;
   background-image: none !important;
 }
 
-/* Solid Cards & Containers within scopes */
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-white, .bg-white\/95, .bg-white\/90):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not([style*="background"]) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-white, .bg-white\/95, .bg-white\/90):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.storefront-stories-modal *):not([style*="background"]) {
   background-color: var(--s-card) !important;
 }
 
-/* Secondary / Input / Alt Surfaces */
 :is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-slate-50, .bg-slate-50\/80, .bg-slate-50\/90, .bg-slate-50\/70, .bg-slate-100, .bg-slate-100\/70):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
   background-color: var(--s-alt) !important;
 }
 
-/* Soft Tinted Accent Badges / Highlights */
 :is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-pink-50, .bg-pink-50\/40, .bg-pink-50\/60, .bg-pink-50\/70, .bg-pink-50\/80, .bg-pink-100, .bg-pink-100\/70, .bg-pink-100\/80, .bg-brand-50, .bg-brand-50\/50, .bg-brand-50\/70, .bg-brand-100):not(.theme-exempt):not(.theme-exempt *):not([style*="background"]) {
   background-color: color-mix(in srgb, var(--s-accent) 12%, var(--s-card)) !important;
 }
 
-/* Primary Buttons & Brand Solid Elements */
 :is(.storefront-themed, .auth-themed, .admin-themed) :is(.bg-\[\#DF7E93\], .bg-brand-500, .bg-brand-600, .bg-brand-700, .from-\[\#DF7E93\]):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header):not(.storefront-mobilenav):not([style*="background"]) {
   background-color: var(--s-btn) !important;
   background-image: none !important;
   color: var(--s-btn-text) !important;
 }
 
-/* Selected dark pills (sizes / swatches label / tabs) inside themed scopes */
 :is(.storefront-themed, .admin-themed) :is(button.bg-slate-900.border-slate-900, button.bg-slate-900.text-white):not(.theme-exempt):not(.theme-exempt *) {
   background-color: var(--s-btn) !important;
   border-color: var(--s-btn) !important;
@@ -250,16 +381,14 @@
   filter: brightness(0.94);
 }
 
-/* Primary & Secondary Typography */
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *):not(.bg-brand-500 *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.storefront-stories-modal *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *):not(.bg-brand-500 *) {
   color: var(--s-text) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-600, .text-slate-500, .text-slate-400):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-slate-600, .text-slate-500, .text-slate-400):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *):not(.storefront-mobilenav *):not(.storefront-stories-modal *):not(.bg-\[\#DF7E93\] *):not(.bg-brand-600 *) {
   color: var(--s-subtext) !important;
 }
 
-/* Accent Typography & Icons */
 :is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-\[\#DF7E93\], .text-\[\#8F2338\], .text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-pink-600, .text-pink-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-mobilenav *) {
   color: var(--s-accent) !important;
 }
@@ -268,7 +397,6 @@
   fill: var(--s-accent) !important;
 }
 
-/* Dynamic Theme Borders & Dividers */
 :is(.storefront-themed, .auth-themed, .admin-themed) :is(.border-pink-100, .border-pink-200, .border-pink-200\/60, .border-pink-200\/70, .border-pink-200\/80, .border-pink-200\/90, .border-pink-100\/80, .border-pink-100\/90, .border-slate-100, .border-slate-200, .border-slate-200\/80, .border-slate-200\/90):not(.theme-exempt):not(.theme-exempt *) {
   border-color: var(--s-border) !important;
 }
@@ -277,10 +405,276 @@
   border-color: var(--s-accent) !important;
 }
 
-/* Inputs, Selects & Textareas inside themed scopes */
 :is(.storefront-themed, .auth-themed, .admin-themed) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):not(.theme-exempt):not(.theme-exempt *):not(.storefront-header *) {
   color: var(--s-text);
   border-color: var(--s-border);
+}
+
+/* Admin Extra Controls (Modals, Green Toggles, Purple/Indigo Actions) */
+.admin-themed :is(.bg-slate-900, .bg-slate-800):not(.theme-exempt):not(.theme-exempt *) {
+  background-color: var(--admin-modal-header-bg) !important;
+}
+
+.admin-themed :is(.bg-emerald-600, .bg-emerald-700):not(.theme-exempt):not(.theme-exempt *) {
+  background-color: var(--admin-success-bg) !important;
+}
+
+.admin-themed :is(.bg-indigo-600, .bg-purple-600):not(.theme-exempt):not(.theme-exempt *) {
+  background-color: var(--admin-secondary-bg) !important;
+}
+
+/* =========================================================================
+   2. DEDICATED ISOLATED SECTIONS (Sections 2 to 7 — Never Conflict!)
+   ========================================================================= */
+
+/* Section 2: Hero Banner & Visual Category Grid */
+.storefront-themed .storefront-hero {
+  background: var(--hero-section-bg) !important;
+  background-image: none !important;
+}
+.storefront-themed .storefront-hero .hero-badge {
+  background-color: var(--hero-badge-bg) !important;
+  color: var(--hero-badge-text) !important;
+}
+.storefront-themed .storefront-hero .hero-cta-btn {
+  background-color: var(--hero-btn-bg) !important;
+  color: var(--hero-btn-text) !important;
+}
+.storefront-themed .storefront-hero .hero-dot-active {
+  background-color: var(--hero-dot-active) !important;
+}
+.storefront-themed .storefront-category-grid .cat-heading,
+.storefront-themed .storefront-category-grid .cat-label {
+  color: var(--cat-title) !important;
+}
+.storefront-themed .storefront-category-grid .cat-underline {
+  background-color: var(--cat-underline) !important;
+}
+.storefront-themed .storefront-category-grid .cat-card-frame {
+  border-color: var(--cat-card-border) !important;
+}
+
+/* Section 3: Stories Strip & Interactive Video Modal */
+.storefront-themed .story-ring-outer {
+  background: linear-gradient(135deg, var(--story-ring), var(--story-ring-2)) !important;
+}
+.storefront-themed .story-ring-label {
+  color: var(--story-label) !important;
+}
+.storefront-themed .storefront-stories-modal {
+  background-color: var(--story-modal-bg) !important;
+}
+.storefront-themed .storefront-stories-modal .story-badge {
+  background-color: var(--story-badge-bg) !important;
+  color: var(--story-badge-text) !important;
+}
+.storefront-themed .storefront-stories-modal .story-price {
+  color: var(--story-price) !important;
+}
+.storefront-themed .storefront-stories-modal .story-cart-btn,
+.storefront-themed .storefront-stories-modal .story-cart-btn * {
+  background-color: var(--story-cart-btn-bg) !important;
+  color: var(--story-cart-btn-text) !important;
+}
+.storefront-themed .storefront-stories-modal .story-shop-btn {
+  background: var(--story-shop-btn-bg) !important;
+  background-image: none !important;
+  color: var(--story-shop-btn-text) !important;
+}
+
+/* Section 4: External Product Cards (Isolated from Inner Product Page) */
+.storefront-themed .storefront-product-card {
+  --s-card: var(--pcard-bg);
+  --s-border: var(--pcard-border);
+  background-color: var(--pcard-bg) !important;
+  border-color: var(--pcard-border) !important;
+}
+.storefront-themed .storefront-product-card h3 {
+  color: var(--pcard-title) !important;
+}
+.storefront-themed .storefront-product-card .pcard-price,
+.storefront-themed .storefront-product-card .pcard-price span,
+.storefront-themed .storefront-product-card .text-base.font-black,
+.storefront-themed .storefront-product-card .text-sm.font-black {
+  color: var(--pcard-price) !important;
+}
+.storefront-themed .storefront-product-card svg.fill-amber-400 {
+  fill: var(--pcard-star) !important;
+  color: var(--pcard-star) !important;
+}
+.storefront-themed .storefront-product-card svg.fill-slate-200 {
+  fill: var(--pcard-star-empty) !important;
+  color: var(--pcard-star-empty) !important;
+}
+.storefront-themed .storefront-product-card svg.fill-rose-500,
+.storefront-themed .storefront-product-card .text-rose-500 {
+  fill: var(--pcard-fav) !important;
+  color: var(--pcard-fav) !important;
+}
+.storefront-themed .storefront-product-card .pcard-tag-note {
+  background-color: var(--pcard-tag-bg) !important;
+  color: var(--pcard-tag-text) !important;
+}
+.storefront-themed .storefront-product-card .pcard-btn {
+  background-color: var(--pcard-btn-bg) !important;
+  background-image: none !important;
+  color: var(--pcard-btn-text) !important;
+}
+.storefront-themed .storefront-product-card .pcard-btn-added {
+  background-color: var(--pcard-added-bg) !important;
+  border-color: var(--pcard-added-bg) !important;
+  color: var(--pcard-btn-text) !important;
+}
+
+/* Section 5: Inner Product Page (Isolated completely from External Cards & Reviews) */
+.storefront-themed .storefront-product-inner {
+  --s-card: var(--pinner-bg);
+  --s-border: var(--pinner-border);
+  --s-text: var(--pinner-title);
+  --s-subtext: var(--pinner-desc);
+  --s-accent: var(--pinner-price);
+}
+.storefront-themed .storefront-product-inner h1 {
+  color: var(--pinner-title) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-price-box {
+  background: var(--pinner-price-box-bg) !important;
+  background-image: none !important;
+  border-color: var(--pinner-border) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-price,
+.storefront-themed .storefront-product-inner .pinner-price span {
+  color: var(--pinner-price) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-tax-badge {
+  background-color: var(--pinner-tax-bg) !important;
+  color: var(--pinner-tax-text) !important;
+  border-color: color-mix(in srgb, var(--pinner-tax-text) 28%, transparent) !important;
+}
+.storefront-themed .storefront-product-inner svg.fill-amber-400:not(.storefront-reviews *):not(.review-card *) {
+  fill: var(--pinner-star) !important;
+  color: var(--pinner-star) !important;
+}
+.storefront-themed .storefront-embroidery-box {
+  background-color: var(--embroidery-bg) !important;
+  border-color: var(--embroidery-border) !important;
+}
+.storefront-themed .storefront-embroidery-box :is(button.bg-\[\#DF7E93\], button.border-\[\#DF7E93\]) {
+  background-color: var(--embroidery-accent) !important;
+  border-color: var(--embroidery-accent) !important;
+  color: #FFFFFF !important;
+}
+.storefront-themed .storefront-embroidery-box :is(svg.text-\[\#DF7E93\], button.text-\[\#DF7E93\]) {
+  color: var(--embroidery-accent) !important;
+}
+.storefront-themed .storefront-embroidery-box :is(input, textarea, button.border-pink-200, button.border-pink-300) {
+  border-color: var(--embroidery-border) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-opt-selected {
+  background-color: var(--pinner-opt-bg) !important;
+  border-color: var(--pinner-opt-bg) !important;
+  color: var(--pinner-opt-text) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-add-cart-btn {
+  background-color: var(--pinner-cart-bg) !important;
+  background-image: none !important;
+  color: var(--pinner-cart-text) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-added-btn {
+  background-color: var(--pinner-added-bg) !important;
+  color: var(--pinner-cart-text) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-instant-buy-btn {
+  background-color: var(--pinner-buy-bg) !important;
+  color: var(--pinner-buy-text) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-whatsapp-btn,
+.storefront-themed .storefront-product-inner .pinner-whatsapp-btn * {
+  background-color: var(--pinner-wa-bg) !important;
+  color: var(--pinner-wa-text) !important;
+  border-color: var(--pinner-wa-border) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-trust-item {
+  background-color: var(--pinner-trust-bg) !important;
+}
+.storefront-themed .storefront-product-inner .pinner-trust-item * {
+  color: var(--pinner-trust-text) !important;
+}
+
+/* Section 6: Discounts, Old Prices, Free Shipping Progress & Coupons */
+.storefront-themed :is(.badge-discount, .badge-discount-inline) {
+  background-color: var(--disc-badge-bg) !important;
+  color: var(--disc-badge-text) !important;
+}
+.storefront-themed :is(.price-old, .line-through) {
+  color: var(--disc-old-price) !important;
+}
+.storefront-themed .shipping-progress-box {
+  background-color: var(--disc-shipping-bg) !important;
+}
+.storefront-themed .shipping-progress-bar {
+  background-color: var(--disc-shipping-bar-bg) !important;
+}
+.storefront-themed .shipping-progress-fill {
+  background: var(--disc-shipping-fill) !important;
+  background-image: none !important;
+}
+.storefront-themed .coupon-apply-btn {
+  background-color: var(--disc-coupon-btn-bg) !important;
+  color: var(--disc-coupon-btn-text) !important;
+}
+.storefront-themed .coupon-applied-box,
+.storefront-themed .coupon-applied-box * {
+  background-color: var(--disc-coupon-ok-bg) !important;
+  color: var(--disc-coupon-ok-text) !important;
+}
+.storefront-themed .coupon-discount-line,
+.storefront-themed .coupon-discount-line * {
+  color: var(--disc-coupon-ok-text) !important;
+}
+
+/* Section 7: Review & Comment Cards (100% Isolated on Home & Product Detail Reviews) */
+.storefront-themed .storefront-reviews .reviews-add-btn {
+  background-color: var(--rev-add-btn-bg) !important;
+  color: var(--rev-add-btn-text) !important;
+}
+.storefront-themed .storefront-reviews .review-card {
+  --s-card: var(--rev-card-bg);
+  --s-border: var(--rev-card-border);
+  background-color: var(--rev-card-bg) !important;
+  border-color: var(--rev-card-border) !important;
+}
+.storefront-themed .storefront-reviews .review-card .border-t {
+  border-color: var(--rev-card-border) !important;
+}
+.storefront-themed .storefront-reviews .review-avatar,
+.storefront-themed .storefront-reviews .review-modal .review-avatar {
+  background-color: var(--rev-avatar-bg) !important;
+  color: var(--rev-avatar-text) !important;
+}
+.storefront-themed .storefront-reviews :is(.review-star, svg.fill-amber-400) {
+  fill: var(--rev-star) !important;
+  color: var(--rev-star) !important;
+}
+.storefront-themed .storefront-reviews .review-author {
+  color: var(--rev-author) !important;
+}
+.storefront-themed .storefront-reviews .review-text {
+  color: var(--rev-text) !important;
+}
+.storefront-themed .storefront-reviews .review-date {
+  color: var(--rev-date) !important;
+}
+.storefront-themed .storefront-reviews .review-link {
+  color: var(--rev-link) !important;
+}
+.storefront-themed .storefront-reviews .review-modal {
+  --s-card: var(--rev-modal-bg);
+  background-color: var(--rev-modal-bg) !important;
+  color: var(--rev-modal-text) !important;
+}
+.storefront-themed .storefront-reviews .review-modal :is(h3, h4, p, label) {
+  color: var(--rev-modal-text) !important;
 }
 
 @keyframes fadeIn {

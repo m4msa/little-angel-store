@@ -239,7 +239,7 @@ function ProductQuickView({
         <div className="min-h-full flex items-start sm:items-center justify-center p-2 sm:p-4 md:p-6 py-4 sm:py-8">
           
           <div 
-            className="relative bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto"
+            className="storefront-product-inner relative bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Top Close Button */}
@@ -407,7 +407,7 @@ function ProductQuickView({
                       {product.price} <span className="text-sm font-bold text-slate-700">ر.س</span>
                     </span>
                     {product.originalPrice && (
-                      <span className="text-sm text-slate-400 line-through">
+                      <span className="price-old text-sm text-slate-400 line-through">
                         {product.originalPrice} ر.س
                       </span>
                     )}
@@ -534,7 +534,7 @@ function ProductQuickView({
                                 onClick={() => handleSelectColorOption(c)}
                                 className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                                   isSelected
-                                    ? 'bg-[#DF7E93] text-white border-[#DF7E93] shadow-xs scale-105'
+                                    ? 'pinner-opt-selected bg-[#DF7E93] text-white border-[#DF7E93] shadow-xs scale-105'
                                     : 'bg-white text-slate-700 border-slate-200 hover:border-pink-300'
                                 }`}
                               >
@@ -633,8 +633,8 @@ function ProductQuickView({
                       product.inStock === false
                         ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
                         : added
-                          ? 'bg-emerald-600 text-white shadow-emerald-200 cursor-pointer'
-                          : 'bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200 cursor-pointer'
+                          ? 'pinner-added-btn bg-emerald-600 text-white shadow-emerald-200 cursor-pointer'
+                          : 'pinner-add-cart-btn bg-[#DF7E93] hover:bg-[#d46b82] text-white shadow-pink-200 cursor-pointer'
                     }`}
                   >
                     {product.inStock === false ? (

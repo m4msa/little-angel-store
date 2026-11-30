@@ -351,7 +351,7 @@ export default function Testimonials({
   };
 
   return (
-    <section className="py-12 border-t border-pink-100/60 my-8">
+    <section className="storefront-reviews py-12 border-t border-pink-100/60 my-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         
         {/* Section Header */}
@@ -373,7 +373,7 @@ export default function Testimonials({
                 setErrorMessage('');
                 setIsModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#DF7E93] hover:bg-[#d06b82] text-white text-xs font-black shadow-md shadow-pink-200 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              className="reviews-add-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#DF7E93] hover:bg-[#d06b82] text-white text-xs font-black shadow-md shadow-pink-200 transition-all hover:scale-105 active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>أضف تقييمك وتجربتك للمتجر ⭐</span>
@@ -402,19 +402,19 @@ export default function Testimonials({
               return (
                 <div
                   key={rev.id}
-                  className="w-[85vw] sm:w-[340px] md:w-[calc((100%-2.5rem)/3)] shrink-0 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/70 shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-md transition-shadow flex flex-col justify-between space-y-4"
+                  className="review-card w-[85vw] sm:w-[340px] md:w-[calc((100%-2.5rem)/3)] shrink-0 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/70 shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-md transition-shadow flex flex-col justify-between space-y-4"
                 >
                   <div className="space-y-3">
                     
                     {/* Header: User Avatar + Name + Rating */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-full bg-pink-50 text-brand-600 flex items-center justify-center border border-pink-100 shrink-0">
+                        <div className="review-avatar w-9 h-9 rounded-full bg-pink-50 text-brand-600 flex items-center justify-center border border-pink-100 shrink-0">
                           <User className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs font-bold text-slate-900">{rev.name}</h4>
-                          <span className="text-[11px] text-slate-600 font-medium">
+                          <h4 className="review-author text-xs font-bold text-slate-900">{rev.name}</h4>
+                          <span className="review-date text-[11px] text-slate-600 font-medium">
                             {rev.city ? `${rev.city} • ` : ''}{rev.date}
                           </span>
                         </div>
@@ -422,13 +422,13 @@ export default function Testimonials({
 
                       <div className="flex gap-0.5 text-amber-500">
                         {[...Array(rev.rating)].map((_, i) => (
-                          <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                          <Star key={i} className="review-star w-3.5 h-3.5 fill-amber-400" />
                         ))}
                       </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium break-words line-clamp-4">
+                      <p className="review-text text-xs sm:text-sm text-slate-700 leading-relaxed font-medium break-words line-clamp-4">
                         "{rev.comment}"
                       </p>
                       {rev.comment && rev.comment.length > 140 && (
@@ -439,7 +439,7 @@ export default function Testimonials({
                             pauseAutoScroll(8000);
                             setSelectedReviewModal(rev);
                           }}
-                          className="text-[11px] font-bold text-[#DF7E93] hover:text-[#8F2338] transition-colors inline-flex items-center gap-1 cursor-pointer hover:underline"
+                          className="review-link text-[11px] font-bold text-[#DF7E93] hover:text-[#8F2338] transition-colors inline-flex items-center gap-1 cursor-pointer hover:underline"
                         >
                           قراءة المزيد...
                         </button>
@@ -453,7 +453,7 @@ export default function Testimonials({
                       <button
                         type="button"
                         onClick={() => handleProductClick(rev)}
-                        className="group inline-flex items-center gap-1.5 text-[#8F2338] hover:text-[#b4324d] font-bold transition-all cursor-pointer text-right max-w-full"
+                        className="review-link group inline-flex items-center gap-1.5 text-[#8F2338] hover:text-[#b4324d] font-bold transition-all cursor-pointer text-right max-w-full"
                         title={`عرض تفاصيل ${rev.product}`}
                       >
                         <span className="truncate group-hover:underline">{rev.product}</span>
@@ -472,7 +472,7 @@ export default function Testimonials({
       {/* Review Submission Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 animate-scaleUp relative max-h-[90vh] overflow-y-auto">
+          <div className="review-modal bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 animate-scaleUp relative max-h-[90vh] overflow-y-auto">
             
             <button
               type="button"
@@ -623,7 +623,7 @@ export default function Testimonials({
           onClick={() => setSelectedReviewModal(null)}
         >
           <div 
-            className="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 animate-scaleUp relative max-h-[90vh] overflow-y-auto"
+            className="review-modal bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 animate-scaleUp relative max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -637,14 +637,14 @@ export default function Testimonials({
 
             {/* Modal Header: Avatar + Customer Name + Rating + Date */}
             <div className="flex items-center gap-3 pt-1 border-b border-pink-50 pb-4">
-              <div className="w-12 h-12 rounded-full bg-pink-50 text-brand-600 flex items-center justify-center border border-pink-100 shrink-0">
+              <div className="review-avatar w-12 h-12 rounded-full bg-pink-50 text-brand-600 flex items-center justify-center border border-pink-100 shrink-0">
                 <User className="w-6 h-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <h4 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                <h4 className="review-author text-sm sm:text-base font-extrabold text-slate-900 truncate">
                   {selectedReviewModal.name}
                 </h4>
-                <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+                <div className="review-date flex items-center gap-2 text-xs text-slate-500 font-medium">
                   {selectedReviewModal.city && <span>{selectedReviewModal.city}</span>}
                   {selectedReviewModal.city && <span>•</span>}
                   <span>{selectedReviewModal.date}</span>
@@ -652,7 +652,7 @@ export default function Testimonials({
               </div>
               <div className="flex gap-0.5 text-amber-500 shrink-0">
                 {[...Array(selectedReviewModal.rating || 5)].map((_, i) => (
-                  <Star key={i} className="w-4 h-4 fill-amber-400" />
+                  <Star key={i} className="review-star w-4 h-4 fill-amber-400" />
                 ))}
               </div>
             </div>
@@ -673,7 +673,7 @@ export default function Testimonials({
                     handleProductClick(selectedReviewModal);
                     setSelectedReviewModal(null);
                   }}
-                  className="group inline-flex items-center gap-2 text-xs font-bold text-[#8F2338] hover:text-[#b4324d] transition-all cursor-pointer"
+                  className="review-link group inline-flex items-center gap-2 text-xs font-bold text-[#8F2338] hover:text-[#b4324d] transition-all cursor-pointer"
                   title={`عرض تفاصيل ${selectedReviewModal.product}`}
                 >
                   <span>عرض منتج: {selectedReviewModal.product}</span>
