@@ -175,6 +175,235 @@ export const DEFAULT_THEME_COLORS = {
 
 export const THEME_COLOR_KEYS = Object.keys(DEFAULT_THEME_COLORS);
 
+function buildPresetColors({
+  primary,
+  secondary,
+  announcement,
+  bg,
+  footer,
+  border,
+  softSurface,
+  darkLink,
+  instantBuy = '#0B7D52',
+  star = '#FBBF24'
+}) {
+  return {
+    ...DEFAULT_THEME_COLORS,
+    headerBgColor: primary,
+    secondaryColor: secondary,
+    announcementBgColor: announcement,
+    storeBgColor: bg,
+    borderColor: border,
+    accentColor: primary,
+    buttonBgColor: primary,
+    primaryColor: primary,
+    mobileNavBgColor: primary,
+    footerBgColor: footer,
+    heroSectionBgColor: bg,
+    heroBadgeBgColor: darkLink || announcement,
+    heroBtnBgColor: darkLink || announcement,
+    heroDotActiveColor: primary,
+    categoryUnderlineColor: primary,
+    categoryCardBorderColor: border,
+    storyRingColor: primary,
+    storyRingSecondaryColor: secondary,
+    storyBadgeBgColor: primary,
+    storyShopBtnBgColor: primary,
+    productCardPriceColor: primary,
+    productCardStarColor: star,
+    productCardFavColor: primary,
+    productCardTagBgColor: softSurface,
+    productCardBtnBgColor: primary,
+    productInnerBorderColor: border,
+    productInnerPriceBoxBgColor: softSurface,
+    productInnerPriceColor: primary,
+    productInnerStarColor: star,
+    embroideryBoxBgColor: softSurface,
+    embroideryBoxBorderColor: border,
+    embroideryAccentColor: primary,
+    productInnerAddCartBgColor: primary,
+    instantBuyBtnBgColor: instantBuy,
+    freeShippingBoxBgColor: softSurface,
+    freeShippingBarBgColor: border,
+    freeShippingBarFillColor: primary,
+    couponBtnBgColor: primary,
+    reviewsAddBtnBgColor: primary,
+    reviewAvatarBgColor: softSurface,
+    reviewAvatarTextColor: primary,
+    reviewStarColor: star,
+    reviewProductLinkColor: darkLink || announcement,
+    cartAccentColor: primary,
+    checkoutBtnBgColor: primary,
+    authPageBgColor: bg,
+    authButtonBgColor: primary,
+    authLinkColor: primary,
+    adminAccentColor: primary
+  };
+}
+
+export const PRESET_COLOR_THEMES = [
+  {
+    id: 'royal-pink',
+    name: 'وردي ملكي (الافتراضي)',
+    primary: '#DF7E93',
+    secondary: '#E88E9F',
+    colors: { ...DEFAULT_THEME_COLORS }
+  },
+  {
+    id: 'blood-red',
+    name: 'أحمر دموي ملكي',
+    primary: '#991B1B',
+    secondary: '#DC2626',
+    colors: buildPresetColors({
+      primary: '#991B1B',
+      secondary: '#DC2626',
+      announcement: '#7F1D1D',
+      bg: '#FEF2F2',
+      footer: '#FEE2E2',
+      border: '#FECACA',
+      softSurface: '#FFF1F2',
+      darkLink: '#7F1D1D',
+      instantBuy: '#065F46'
+    })
+  },
+  {
+    id: 'royal-gold',
+    name: 'ذهبي ملكي أنيق',
+    primary: '#B45309',
+    secondary: '#D97706',
+    colors: buildPresetColors({
+      primary: '#B45309',
+      secondary: '#D97706',
+      announcement: '#92400E',
+      bg: '#FFFBEB',
+      footer: '#FEF3C7',
+      border: '#FDE68A',
+      softSurface: '#FEF9C3',
+      darkLink: '#78350F',
+      instantBuy: '#047857'
+    })
+  },
+  {
+    id: 'emerald-green',
+    name: 'أخضر زمردي راقي',
+    primary: '#059669',
+    secondary: '#10B981',
+    colors: buildPresetColors({
+      primary: '#059669',
+      secondary: '#10B981',
+      announcement: '#065F46',
+      bg: '#ECFDF5',
+      footer: '#D1FAE5',
+      border: '#A7F3D0',
+      softSurface: '#F0FDF4',
+      darkLink: '#064E3B',
+      instantBuy: '#047857'
+    })
+  },
+  {
+    id: 'lavender-purple',
+    name: 'أرجواني لافندر فاخر',
+    primary: '#9333EA',
+    secondary: '#A855F7',
+    colors: buildPresetColors({
+      primary: '#9333EA',
+      secondary: '#A855F7',
+      announcement: '#6B21A8',
+      bg: '#FAF5FF',
+      footer: '#F3E8FF',
+      border: '#E9D5FF',
+      softSurface: '#F5F3FF',
+      darkLink: '#581C87',
+      instantBuy: '#0B7D52'
+    })
+  },
+  {
+    id: 'warm-beige',
+    name: 'بيج رملي دافئ',
+    primary: '#9C7454',
+    secondary: '#C29B78',
+    colors: buildPresetColors({
+      primary: '#9C7454',
+      secondary: '#C29B78',
+      announcement: '#7D5A3E',
+      bg: '#FAF6F0',
+      footer: '#F2E9DC',
+      border: '#E6D7C3',
+      softSurface: '#FBF8F3',
+      darkLink: '#6B4C35',
+      instantBuy: '#0B7D52'
+    })
+  },
+  {
+    id: 'soft-sky',
+    name: 'أزرق سماوي ناعم',
+    primary: '#0284C7',
+    secondary: '#38BDF8',
+    colors: buildPresetColors({
+      primary: '#0284C7',
+      secondary: '#38BDF8',
+      announcement: '#0369A1',
+      bg: '#F0F9FF',
+      footer: '#E0F2FE',
+      border: '#BAE6FD',
+      softSurface: '#F0F9FF',
+      darkLink: '#075985',
+      instantBuy: '#047857'
+    })
+  },
+  {
+    id: 'royal-navy',
+    name: 'كحلي كلاسيكي فخم',
+    primary: '#1E3A8A',
+    secondary: '#3B82F6',
+    colors: buildPresetColors({
+      primary: '#1E3A8A',
+      secondary: '#3B82F6',
+      announcement: '#172554',
+      bg: '#EFF6FF',
+      footer: '#DBEAFE',
+      border: '#BFDBFE',
+      softSurface: '#EFF6FF',
+      darkLink: '#1E3A8A',
+      instantBuy: '#047857'
+    })
+  },
+  {
+    id: 'ruby-rose',
+    name: 'وردي ياقوتي داكن',
+    primary: '#BE185D',
+    secondary: '#E11D48',
+    colors: buildPresetColors({
+      primary: '#BE185D',
+      secondary: '#E11D48',
+      announcement: '#9D174D',
+      bg: '#FFF1F2',
+      footer: '#FFE4E6',
+      border: '#FECDD3',
+      softSurface: '#FFF1F2',
+      darkLink: '#881337',
+      instantBuy: '#0B7D52'
+    })
+  },
+  {
+    id: 'modern-charcoal',
+    name: 'فحمي عصري راقي',
+    primary: '#334155',
+    secondary: '#64748B',
+    colors: buildPresetColors({
+      primary: '#334155',
+      secondary: '#64748B',
+      announcement: '#1E293B',
+      bg: '#F8FAFC',
+      footer: '#E2E8F0',
+      border: '#CBD5E1',
+      softSurface: '#F1F5F9',
+      darkLink: '#0F172A',
+      instantBuy: '#059669'
+    })
+  }
+];
+
 export const THEME_COLOR_SECTIONS = [
   {
     id: 'storefront_layout',

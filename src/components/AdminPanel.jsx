@@ -19,6 +19,7 @@ import UserEditModal from './UserEditModal';
 import InteractiveColorBox from './InteractiveColorBox';
 import {
   DEFAULT_THEME_COLORS,
+  PRESET_COLOR_THEMES,
   THEME_COLOR_SECTIONS,
   THEME_COLOR_KEYS,
   resolveThemeColors,
@@ -2028,6 +2029,55 @@ export default function AdminPanel({
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>إعادة ضبط الألوان للافتراضي</span>
                     </button>
+                  </div>
+
+                  {/* 10 Full-Site Quick Preset Themes */}
+                  <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-slate-900">
+                        ثيمات ألوان كاملة جاهزة للموقع (10 ثيمات بضغطة زر):
+                      </span>
+                      <span className="text-[10px] text-slate-500 font-bold hidden sm:inline">
+                        تطبق تناسقاً كاملاً ويمكنك تعديل أي عنصر بعدها
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      {PRESET_COLOR_THEMES.map((preset) => {
+                        const isSelected =
+                          (settingsForm.headerBgColor || '').toUpperCase() === preset.primary.toUpperCase() &&
+                          (settingsForm.storeBgColor || '').toUpperCase() === preset.colors.storeBgColor.toUpperCase();
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              const nextSettings = {
+                                ...settingsForm,
+                                ...preset.colors
+                              };
+                              setSettingsForm(nextSettings);
+                              showToast(`تم اختيار ثيم "${preset.name}" — اضغط حفظ للتطبيق على الموقع`);
+                            }}
+                            className={`p-2.5 rounded-2xl border text-right transition-all flex items-center gap-2 cursor-pointer ${
+                              isSelected
+                                ? 'border-slate-900 bg-slate-50 ring-2 ring-slate-900/15 shadow-xs'
+                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                            }`}
+                          >
+                            <span
+                              data-theme-exempt="true"
+                              className="theme-exempt w-6 h-6 rounded-xl shadow-2xs shrink-0 border border-black/10"
+                              style={{
+                                background: `linear-gradient(135deg, ${preset.primary}, ${preset.secondary})`
+                              }}
+                            />
+                            <span className="text-[11px] font-bold text-slate-800 truncate">
+                              {preset.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* 10 Separated Independent Color Sections */}
