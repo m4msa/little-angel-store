@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'url';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { THEME_COLOR_KEYS } from '../src/utils/themeColors.js';
 import {
   loadDb,
@@ -260,10 +260,10 @@ const authLimiter = rateLimit({
 // Helper: extract real client IP behind Cloudflare / local Vite proxy
 function getClientIp(req) {
   const cfIp = req.headers['cf-connecting-ip'];
-  if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+  if (typeof cfIp === 'string' && cfIp.trim()) return ipKeyGenerator(cfIp.trim());
   const xff = req.headers['x-forwarded-for'];
-  if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim();
-  return req.ip || 'unknown';
+  if (typeof xff === 'string' && xff.trim()) return ipKeyGenerator(xff.split(',')[0].trim());
+  return ipKeyGenerator(req.ip || '127.0.0.1');
 }
 
 // OTP sending limiter: max 5 codes per 15 minutes per IP + max 10 per hour per IP
