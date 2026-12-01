@@ -129,11 +129,22 @@ export default function AdminPanel({
     freeShippingThreshold: storeSettings?.freeShippingThreshold ?? 299,
     standardShippingFee: storeSettings?.standardShippingFee ?? 25,
     autoShippingEnabled: storeSettings?.autoShippingEnabled !== undefined ? Boolean(storeSettings.autoShippingEnabled) : false,
-    whatsappNumber: storeSettings?.whatsappNumber || '967775302137',
-    displayPhoneNumber: storeSettings?.displayPhoneNumber || '+967 775 302 137',
-    instagramUrl: storeSettings?.instagramUrl || 'https://instagram.com',
-    tiktokUrl: storeSettings?.tiktokUrl || 'https://tiktok.com',
-    snapchatUrl: storeSettings?.snapchatUrl || 'https://snapchat.com'
+    whatsappNumber: storeSettings?.whatsappNumber ?? '967775302137',
+    displayPhoneNumber: storeSettings?.displayPhoneNumber ?? '',
+    contactEmail: storeSettings?.contactEmail ?? '',
+    storeLocation: storeSettings?.storeLocation ?? '',
+    instagramUrl: storeSettings?.instagramUrl ?? '',
+    tiktokUrl: storeSettings?.tiktokUrl ?? '',
+    snapchatUrl: storeSettings?.snapchatUrl ?? '',
+    twitterUrl: storeSettings?.twitterUrl ?? '',
+    facebookUrl: storeSettings?.facebookUrl ?? '',
+    youtubeUrl: storeSettings?.youtubeUrl ?? '',
+    footerTrustBadgeText: storeSettings?.footerTrustBadgeText ?? '',
+    showFooterImportantLinks: Boolean(storeSettings?.showFooterImportantLinks),
+    showFooterPaymentMethods: Boolean(storeSettings?.showFooterPaymentMethods),
+    taxNumber: storeSettings?.taxNumber ?? '',
+    commercialRegister: storeSettings?.commercialRegister ?? '',
+    testimonialsSubtitle: storeSettings?.testimonialsSubtitle ?? 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير'
   });
 
   const [activeColorSection, setActiveColorSection] = useState('storefront_layout');
@@ -302,9 +313,20 @@ export default function AdminPanel({
         standardShippingFee: sanitizeNumber(settingsForm.standardShippingFee, { min: 0, fallback: 25 }),
         whatsappNumber: sanitizeString(settingsForm.whatsappNumber, 20).replace(/[^0-9]/g, ''),
         displayPhoneNumber: sanitizeString(settingsForm.displayPhoneNumber, 30),
+        contactEmail: sanitizeString(settingsForm.contactEmail, 100),
+        storeLocation: sanitizeString(settingsForm.storeLocation, 120),
         instagramUrl: sanitizeUrl(settingsForm.instagramUrl, ''),
         tiktokUrl: sanitizeUrl(settingsForm.tiktokUrl, ''),
-        snapchatUrl: sanitizeUrl(settingsForm.snapchatUrl, '')
+        snapchatUrl: sanitizeUrl(settingsForm.snapchatUrl, ''),
+        twitterUrl: sanitizeUrl(settingsForm.twitterUrl, ''),
+        facebookUrl: sanitizeUrl(settingsForm.facebookUrl, ''),
+        youtubeUrl: sanitizeUrl(settingsForm.youtubeUrl, ''),
+        footerTrustBadgeText: sanitizeString(settingsForm.footerTrustBadgeText, 120),
+        showFooterImportantLinks: Boolean(settingsForm.showFooterImportantLinks),
+        showFooterPaymentMethods: Boolean(settingsForm.showFooterPaymentMethods),
+        taxNumber: sanitizeString(settingsForm.taxNumber, 50),
+        commercialRegister: sanitizeString(settingsForm.commercialRegister, 50),
+        testimonialsSubtitle: sanitizeString(settingsForm.testimonialsSubtitle, 250)
       };
       onUpdateSettings(sanitizedSettings);
       showToast('تم حفظ إعدادات وألوان الموقع بنجاح وتطبيقها فوراً!');
@@ -2707,6 +2729,217 @@ export default function AdminPanel({
                 onChange={(e) => setSettingsForm({ ...settingsForm, announcementText: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-bold outline-none focus:border-brand-500 focus:bg-white"
               />
+            </div>
+
+            {/* Footer, Contact & Social Media Customization */}
+            <div className="bg-pink-50/40 border border-pink-200/80 rounded-3xl p-5 space-y-5">
+              <div>
+                <h4 className="text-sm font-black text-slate-900">تخصيص تذييل الصفحة وبيانات التواصل والشبكات الاجتماعية</h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  أي حقل تقوم بتعبئته سيظهر تلقائياً في أسفل المتجر، وأي حقل تتركه فارغاً سيختفي تماماً.
+                </p>
+              </div>
+
+              {/* Contact Info */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">رقم الهاتف المعروض</label>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    dir="ltr"
+                    placeholder="+966 50 000 0000"
+                    value={settingsForm.displayPhoneNumber || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, displayPhoneNumber: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">رقم الواتساب (دولي بدون +)</label>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    dir="ltr"
+                    placeholder="966500000000"
+                    value={settingsForm.whatsappNumber || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value.replace(/[^0-9]/g, '') })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-mono font-bold outline-none focus:border-brand-500 text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">البريد الإلكتروني</label>
+                  <input
+                    type="email"
+                    maxLength={100}
+                    dir="ltr"
+                    placeholder="info@example.com"
+                    value={settingsForm.contactEmail || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, contactEmail: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">الموقع / المدينة</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    placeholder="مثال: الرياض - المملكة العربية السعودية"
+                    value={settingsForm.storeLocation || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, storeLocation: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
+                  />
+                </div>
+              </div>
+
+              {/* Social Links */}
+              <div className="space-y-2">
+                <p className="text-xs font-black text-slate-800">روابط التواصل الاجتماعي (تظهر أيقونتها عند تعبئة الرابط فقط):</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط إنستغرام (Instagram)</label>
+                    <input
+                      type="url"
+                      maxLength={200}
+                      dir="ltr"
+                      placeholder="https://instagram.com/..."
+                      value={settingsForm.instagramUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, instagramUrl: e.target.value })}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط تيك توك (TikTok)</label>
+                    <input
+                      type="url"
+                      maxLength={200}
+                      dir="ltr"
+                      placeholder="https://tiktok.com/@..."
+                      value={settingsForm.tiktokUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, tiktokUrl: e.target.value })}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط سناب شات (Snapchat)</label>
+                    <input
+                      type="url"
+                      maxLength={200}
+                      dir="ltr"
+                      placeholder="https://snapchat.com/add/..."
+                      value={settingsForm.snapchatUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, snapchatUrl: e.target.value })}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط تويتر / إكس (Twitter / X)</label>
+                    <input
+                      type="url"
+                      maxLength={200}
+                      dir="ltr"
+                      placeholder="https://x.com/..."
+                      value={settingsForm.twitterUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, twitterUrl: e.target.value })}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط فيسبوك (Facebook)</label>
+                    <input
+                      type="url"
+                      maxLength={200}
+                      dir="ltr"
+                      placeholder="https://facebook.com/..."
+                      value={settingsForm.facebookUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, facebookUrl: e.target.value })}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">رابط يوتيوب (YouTube)</label>
+                    <input
+                      type="url"
+                      maxLength={200}
+                      dir="ltr"
+                      placeholder="https://youtube.com/@..."
+                      value={settingsForm.youtubeUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, youtubeUrl: e.target.value })}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500 text-left"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Trust Badge, Legal & Footer Sections */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">عبارة التوثيق (اختياري)</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    placeholder="اتركه فارغاً لإخفائه"
+                    value={settingsForm.footerTrustBadgeText || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, footerTrustBadgeText: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">الرقم الضريبي (اختياري)</label>
+                  <input
+                    type="text"
+                    maxLength={50}
+                    dir="ltr"
+                    placeholder="اتركه فارغاً لإخفائه"
+                    value={settingsForm.taxNumber || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, taxNumber: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-mono font-bold outline-none focus:border-brand-500 text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">السجل التجاري (اختياري)</label>
+                  <input
+                    type="text"
+                    maxLength={50}
+                    dir="ltr"
+                    placeholder="اتركه فارغاً لإخفائه"
+                    value={settingsForm.commercialRegister || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, commercialRegister: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-mono font-bold outline-none focus:border-brand-500 text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">عبارة قسم التعليقات (مثل: أكثر من 1500+ ...)</label>
+                  <input
+                    type="text"
+                    maxLength={250}
+                    placeholder="اتركه فارغاً لإخفائه"
+                    value={settingsForm.testimonialsSubtitle ?? ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, testimonialsSubtitle: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer bg-white px-3.5 py-2 rounded-xl border border-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settingsForm.showFooterImportantLinks)}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, showFooterImportantLinks: e.target.checked })}
+                    className="rounded accent-[#DF7E93]"
+                  />
+                  <span>إظهار قسم "روابط مهمة" في التذييل</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer bg-white px-3.5 py-2 rounded-xl border border-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settingsForm.showFooterPaymentMethods)}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, showFooterPaymentMethods: e.target.checked })}
+                    className="rounded accent-[#DF7E93]"
+                  />
+                  <span>إظهار شعارات طرق الدفع في التذييل</span>
+                </label>
+              </div>
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex justify-end">

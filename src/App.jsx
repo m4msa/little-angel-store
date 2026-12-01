@@ -2056,6 +2056,7 @@ export default function App() {
           currentUser={currentUser}
           onOpenProduct={handleOpenProduct}
           allProducts={products}
+          storeSettings={storeSettings}
         />
         </Suspense>
       </>

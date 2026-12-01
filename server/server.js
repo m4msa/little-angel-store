@@ -1663,10 +1663,13 @@ app.put('/api/settings', requireAuth, (req, res) => {
       ...colorKeys,
       'announcementText', 'couponCode', 'couponDiscountPercent', 'coupons',
       'shippingFee', 'standardShippingFee', 'freeShippingThreshold', 'autoShippingEnabled',
-      'whatsappNumber', 'displayPhoneNumber', 'instagramUrl', 'tiktokUrl', 'snapchatUrl',
+      'whatsappNumber', 'displayPhoneNumber', 'contactEmail', 'storeLocation',
+      'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'youtubeUrl',
+      'footerTrustBadgeText', 'showFooterImportantLinks', 'showFooterPaymentMethods',
+      'taxNumber', 'commercialRegister', 'testimonialsSubtitle',
       'enableCustomNameEmbroidery', 'taxRatePercent'
     ];
-    const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl']);
+    const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'youtubeUrl']);
     const colorKeySet = new Set(colorKeys);
     const safeSettings = {};
     for (const key of allowedKeys) {

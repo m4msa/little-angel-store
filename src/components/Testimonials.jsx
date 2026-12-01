@@ -39,7 +39,8 @@ export default function Testimonials({
   onAddReview = () => {},
   currentUser = null,
   onOpenProduct = () => {},
-  allProducts = []
+  allProducts = [],
+  storeSettings = {}
 }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newRating, setNewRating] = useState(5);
@@ -360,9 +361,15 @@ export default function Testimonials({
             تجارب عملائنا
           </h3>
           <div className="w-16 h-1 bg-brand-600 rounded-full mx-auto" />
-          <p className="text-xs sm:text-sm text-slate-600 font-semibold pt-1">
-            أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير
-          </p>
+          {(storeSettings?.testimonialsSubtitle !== undefined
+            ? String(storeSettings.testimonialsSubtitle).trim()
+            : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير') && (
+            <p className="text-xs sm:text-sm text-slate-600 font-semibold pt-1">
+              {storeSettings?.testimonialsSubtitle !== undefined
+                ? storeSettings.testimonialsSubtitle
+                : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير'}
+            </p>
+          )}
 
           {/* Add Review Button */}
           <div className="pt-2">
