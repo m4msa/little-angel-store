@@ -954,51 +954,25 @@ export default function App() {
 
   const [toastMessage, setToastMessage] = useState(null);
 
-  // Dynamic Featured Sections configuration matching the home page carousels & categories (8 Full Sections + Custom)
+  // Dynamic Featured Sections configuration matching the exact AdminPanel category order
   const homeSections = useMemo(() => {
-    const baseIds = [
-      'hospital-sets',
-      'custom-embroidery',
-      'swaddles',
-      'moses-baskets',
-      'heritage-clothes',
-      'strollers-cribs',
-      'play-mats',
-      'baby-clothes'
-    ];
-
-    const standardSections = baseIds.map((id, idx) => {
-      const cat = categories.find((c) => c.id === id);
-      return {
-        id,
-        title: cat?.name || id,
-        storyName: cat?.storyName || cat?.name || '',
-        subtitle: cat?.subtitle || '',
-        bannerImage: cat?.image || 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=600&q=80',
-        categoryId: id,
-        filter: (p) => {
-          if (id === 'custom-embroidery') return p.hasCustomName || p.category === 'custom-embroidery';
-          if (id === 'baby-clothes') return p.category === 'baby-clothes' || p.category === 'mom-care';
-          return p.category === id;
-        },
-        autoScrollInterval: 3600 + (idx % 4) * 200
-      };
-    });
-
-    const customSections = categories
-      .filter((c) => c.id !== 'all' && !baseIds.includes(c.id) && c.id !== 'offers' && c.id !== 'mom-care' && c.id !== 'care-feeding')
+    const hiddenSectionIds = new Set(['all', 'offers', 'mom-care', 'care-feeding']);
+    return categories
+      .filter((c) => c && c.id && !hiddenSectionIds.has(c.id))
       .map((cat, idx) => ({
         id: cat.id,
-        title: cat.name,
-        storyName: cat.storyName || cat.name,
+        title: cat.name || cat.id,
+        storyName: cat.storyName || cat.name || '',
         subtitle: cat.subtitle || '',
         bannerImage: cat.image || 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=600&q=80',
         categoryId: cat.id,
-        filter: (p) => p.category === cat.id,
-        autoScrollInterval: 3800 + (idx % 3) * 200
+        filter: (p) => {
+          if (cat.id === 'custom-embroidery') return p.hasCustomName || p.category === 'custom-embroidery';
+          if (cat.id === 'baby-clothes') return p.category === 'baby-clothes' || p.category === 'mom-care';
+          return p.category === cat.id;
+        },
+        autoScrollInterval: 3600 + (idx % 4) * 200
       }));
-
-    return [...standardSections, ...customSections];
   }, [categories]);
 
   // Strictly dynamic stories: ONLY sections present below that contain at least one AVAILABLE item with a valid video!
@@ -1526,6 +1500,38 @@ export default function App() {
     }
   };
 
+  const handleReorderCategories = async (orderedIds) => {
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) return;
+    const prevSnapshot = categories;
+    setCategories((prev) => {
+      const allCat = prev.find((c) => c && c.id === 'all');
+      const others = prev.filter((c) => c && c.id !== 'all');
+      const byId = new Map(others.map((c) => [c.id, c]));
+      const next = [];
+      const seen = new Set();
+      for (const id of orderedIds) {
+        if (id && id !== 'all' && byId.has(id) && !seen.has(id)) {
+          next.push(byId.get(id));
+          seen.add(id);
+        }
+      }
+      for (const c of others) {
+        if (!seen.has(c.id)) next.push(c);
+      }
+      return allCat ? [allCat, ...next] : next;
+    });
+    try {
+      const res = await api.reorderCategories(orderedIds);
+      if (Array.isArray(res?.categories)) {
+        setCategories(res.categories);
+      }
+      showToast('تم حفظ ترتيب الأقسام وتحديث الواجهة الرئيسية بنجاح');
+    } catch (err) {
+      setCategories(prevSnapshot);
+      showToast(err?.message || 'تعذر حفظ ترتيب الأقسام');
+    }
+  };
+
   // Order status update
   const handleUpdateOrderStatus = async (orderId, newStatus, extra = {}) => {
     try {
@@ -1650,6 +1656,7 @@ export default function App() {
             onAddCategory={handleAddCategory}
             onUpdateCategory={handleUpdateCategory}
             onDeleteCategory={handleDeleteCategory}
+            onReorderCategories={handleReorderCategories}
             orders={orders}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onLogout={handleAdminLogout}

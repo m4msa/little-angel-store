@@ -5,7 +5,7 @@ import {
   X, LogOut, Store, Eye, EyeOff, Percent, Palette, Video, MessageCircle, Phone, Mail, MapPin, Sparkles,
   Tag, Search, CheckCircle2, AlertTriangle, AlertCircle, Star, Power, ThumbsUp,
   Users, UserCheck, Shield, ShieldCheck, Key, Lock, Unlock, Sliders, CheckSquare, Square, UserPlus, Ruler, Link2,
-  ArrowRight, RotateCcw, ArrowUpDown, ArrowUp, ArrowDown
+  ArrowRight, RotateCcw, ArrowUpDown, ArrowUp, ArrowDown, GripVertical
 } from 'lucide-react';
 import { 
   sanitizeString, 
@@ -73,6 +73,7 @@ export default function AdminPanel({
   onAddCategory = () => {},
   onUpdateCategory = () => {},
   onDeleteCategory = () => {},
+  onReorderCategories = () => {},
   orders = [],
   onUpdateOrderStatus = () => {},
   onLogout = () => {},
@@ -516,6 +517,59 @@ export default function AdminPanel({
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
   const [productStockFilter, setProductStockFilter] = useState('all');
   const [productSort, setProductSort] = useState({ key: null, direction: 'asc' });
+
+  // Long-press drag-and-drop state for reordering categories (touch + mouse)
+  const [draggingCatId, setDraggingCatId] = useState(null);
+  const [dragOverCatId, setDragOverCatId] = useState(null);
+  const catLongPressTimerRef = useRef(null);
+  const catPointerStartRef = useRef({ x: 0, y: 0 });
+  const canReorderCats = Boolean(currentOperatorPerms.canEditCategory || currentOperatorPerms.canManageCategories);
+
+  const cancelCatLongPress = () => {
+    if (catLongPressTimerRef.current) {
+      clearTimeout(catLongPressTimerRef.current);
+      catLongPressTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!draggingCatId) return;
+
+    const handlePointerMove = (e) => {
+      if (e.cancelable) e.preventDefault();
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const card = el?.closest?.('[data-cat-id]');
+      const targetId = card?.getAttribute('data-cat-id');
+      if (targetId && targetId !== dragOverCatId) {
+        setDragOverCatId(targetId);
+      }
+    };
+
+    const handlePointerUp = () => {
+      if (draggingCatId && dragOverCatId && draggingCatId !== dragOverCatId) {
+        const currentOrder = safeCategories.filter((c) => c && c.id !== 'all').map((c) => c.id);
+        const fromIdx = currentOrder.indexOf(draggingCatId);
+        const toIdx = currentOrder.indexOf(dragOverCatId);
+        if (fromIdx !== -1 && toIdx !== -1) {
+          const nextOrder = [...currentOrder];
+          const [moved] = nextOrder.splice(fromIdx, 1);
+          nextOrder.splice(toIdx, 0, moved);
+          onReorderCategories(nextOrder);
+        }
+      }
+      setDraggingCatId(null);
+      setDragOverCatId(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: false });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [draggingCatId, dragOverCatId, safeCategories, onReorderCategories]);
 
   const handleProductSort = (key) => {
     setProductSort((prev) => {
@@ -1728,6 +1782,12 @@ export default function AdminPanel({
             <div>
               <h3 className="text-lg font-black text-slate-900">أقسام وتصنيفات المتجر وبنراتها</h3>
               <p className="text-xs text-slate-500">إضافة وحذف الأقسام، تحديد صور البنرات العريضة، وضبط نصوص الستوري والوصف.</p>
+              {canReorderCats && (
+                <p className="text-[11px] font-bold text-[#DF7E93] mt-1 flex items-center gap-1.5">
+                  <GripVertical className="w-3.5 h-3.5 shrink-0" />
+                  <span>اضغط ضغطة مطولة على أي قسم واسحبه لإعادة ترتيبه في الواجهة الرئيسية للمتجر</span>
+                </p>
+              )}
             </div>
             {(currentOperatorPerms.canAddCategory || currentOperatorPerms.canManageCategories) && (
               <button
@@ -1751,14 +1811,48 @@ export default function AdminPanel({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {safeCategories.filter(c => c && c.id !== 'all').map((cat) => {
+            {safeCategories.filter(c => c && c.id !== 'all').map((cat, catIdx) => {
               const productCount = safeProducts.filter(p => p && p.category === cat.id).length;
+              const isDragging = draggingCatId === cat.id;
+              const isDragTarget = draggingCatId && draggingCatId !== cat.id && dragOverCatId === cat.id;
               return (
-                <div key={cat.id} className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+                <div
+                  key={cat.id}
+                  data-cat-id={cat.id}
+                  onPointerDown={(e) => {
+                    if (!canReorderCats || e.button > 0 || e.target.closest('button')) return;
+                    catPointerStartRef.current = { x: e.clientX, y: e.clientY };
+                    cancelCatLongPress();
+                    catLongPressTimerRef.current = setTimeout(() => {
+                      if (navigator.vibrate) navigator.vibrate(25);
+                      setDraggingCatId(cat.id);
+                      setDragOverCatId(cat.id);
+                    }, 320);
+                  }}
+                  onPointerMove={(e) => {
+                    if (draggingCatId || !catLongPressTimerRef.current) return;
+                    const dx = Math.abs(e.clientX - catPointerStartRef.current.x);
+                    const dy = Math.abs(e.clientY - catPointerStartRef.current.y);
+                    if (dx > 10 || dy > 10) cancelCatLongPress();
+                  }}
+                  onPointerUp={cancelCatLongPress}
+                  onPointerCancel={cancelCatLongPress}
+                  onContextMenu={(e) => { if (draggingCatId) e.preventDefault(); }}
+                  style={draggingCatId ? { touchAction: 'none' } : undefined}
+                  className={`bg-white rounded-3xl border overflow-hidden transition-all flex flex-col justify-between select-none ${
+                    canReorderCats ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
+                    isDragging
+                      ? 'border-2 border-[#DF7E93] shadow-xl scale-[1.03] opacity-90 ring-4 ring-pink-200/60 z-20'
+                      : isDragTarget
+                        ? 'border-2 border-dashed border-[#DF7E93] bg-pink-50/40 scale-[0.98] shadow-md'
+                        : 'border-slate-200/80 shadow-xs hover:shadow-md'
+                  }`}
+                >
                   {/* Category Banner Preview */}
                   <div className="relative h-28 sm:h-32 bg-slate-100 overflow-hidden">
                     {cat.image ? (
-                      <img src={sanitizeUrl(cat.image, DEFAULT_IMAGE)} alt={cat.name} className="w-full h-full object-cover" />
+                      <img src={sanitizeUrl(cat.image, DEFAULT_IMAGE)} alt={cat.name} className="w-full h-full object-cover pointer-events-none" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-400">
                         <Folder className="w-8 h-8 text-brand-300" />
@@ -1766,6 +1860,10 @@ export default function AdminPanel({
                     )}
                     <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-lg">
                       {productCount} منتجات
+                    </span>
+                    <span className="absolute top-2.5 right-2.5 bg-white/90 backdrop-blur-xs text-slate-800 text-[10px] font-black px-2 py-0.5 rounded-lg border border-slate-200 flex items-center gap-1 shadow-xs">
+                      {canReorderCats && <GripVertical className="w-3 h-3 text-[#DF7E93]" />}
+                      <span>#{catIdx + 1}</span>
                     </span>
                   </div>
 

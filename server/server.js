@@ -21,6 +21,7 @@ import {
   addCategory,
   updateCategory,
   deleteCategory,
+  reorderCategories,
   getOrders,
   getOrderById,
   addOrder,
@@ -760,6 +761,25 @@ app.post('/api/categories', requireAuth, (req, res) => {
   } catch (err) {
     console.error('[API] POST /categories error:', err);
     res.status(500).json({ error: 'تعذر إنشاء القسم' });
+  }
+});
+
+app.put('/api/categories/reorder', requireAuth, (req, res) => {
+  try {
+    const perms = getEffectivePermissions(req.user);
+    if (req.user.role !== 'admin' && !perms.canEditCategory && !perms.canManageCategories) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية إعادة ترتيب الأقسام' });
+    }
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds)) {
+      return res.status(400).json({ error: 'قائمة الترتيب غير صالحة' });
+    }
+    const updated = reorderCategories(orderedIds.map((id) => cleanText(id, 80)).filter(Boolean));
+    broadcastRealtimeEvent('CATEGORIES_UPDATED', { action: 'REORDER' });
+    res.json({ success: true, categories: updated });
+  } catch (err) {
+    console.error('[API] PUT /categories/reorder error:', err);
+    res.status(500).json({ error: 'تعذر حفظ ترتيب الأقسام' });
   }
 });
 

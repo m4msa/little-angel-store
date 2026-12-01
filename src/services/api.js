@@ -162,6 +162,13 @@ export const api = {
     });
   },
 
+  async reorderCategories(orderedIds) {
+    return request('/categories/reorder', {
+      method: 'PUT',
+      body: { orderedIds }
+    });
+  },
+
   // ---------------- Orders ----------------
   async getOrders() {
     return request('/orders');

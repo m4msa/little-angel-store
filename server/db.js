@@ -502,6 +502,31 @@ export function deleteCategory(id) {
   return false;
 }
 
+export function reorderCategories(orderedIds) {
+  const db = loadDb();
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return db.categories;
+
+  const allCat = db.categories.find(c => c && c.id === 'all');
+  const others = db.categories.filter(c => c && c.id !== 'all');
+  const byId = new Map(others.map(c => [c.id, c]));
+
+  const reordered = [];
+  const seen = new Set();
+  for (const id of orderedIds) {
+    if (id && id !== 'all' && byId.has(id) && !seen.has(id)) {
+      reordered.push(byId.get(id));
+      seen.add(id);
+    }
+  }
+  for (const cat of others) {
+    if (!seen.has(cat.id)) reordered.push(cat);
+  }
+
+  db.categories = allCat ? [allCat, ...reordered] : reordered;
+  saveDb(db);
+  return db.categories;
+}
+
 // ---------------- ORDERS ----------------
 export function getOrders() {
   const db = loadDb();
