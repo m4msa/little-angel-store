@@ -814,9 +814,9 @@ export default function App() {
     window.history.pushState({ modal: 'stories' }, '', '#story');
   };
 
-  const handleCloseStories = () => {
+  const handleCloseStories = (skipHistoryBack = false) => {
     setIsStoriesOpen(false);
-    if (window.history.state && window.history.state.modal === 'stories') {
+    if (skipHistoryBack !== true && window.history.state && window.history.state.modal === 'stories') {
       window.history.back();
     }
   };
@@ -892,18 +892,25 @@ export default function App() {
     }
 
     const targetCat = fromCategoryId || selectedCategoryForView || prod?.category || null;
+    const fromStoriesModal = window.history.state?.modal === 'stories';
+    setIsStoriesOpen(false);
     setPreviousTab(currentTab);
     setPreviousCategory(targetCat);
     setSelectedCategoryForView(targetCat);
     setSelectedProduct(prod);
     setCurrentTab('product');
-    window.history.pushState({ 
+    const nextState = { 
       tab: 'product', 
       productId: prod.id, 
       categoryId: targetCat,
       fromTab: currentTab,
       fromScrollY: currentScroll
-    }, '', `#product-${prod.id}`);
+    };
+    if (fromStoriesModal) {
+      window.history.replaceState(nextState, '', `#product-${prod.id}`);
+    } else {
+      window.history.pushState(nextState, '', `#product-${prod.id}`);
+    }
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 

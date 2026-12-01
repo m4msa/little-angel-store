@@ -358,7 +358,7 @@ export default function StoriesModal({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onClose();
+              onClose(true);
               if (onOpenProduct && targetProduct?.id) {
                 onOpenProduct(targetProduct, currentStory.categoryId || targetProduct.category || null);
               } else if (onSelectCategory && currentStory.categoryId) {
