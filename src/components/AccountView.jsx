@@ -138,6 +138,7 @@ export default function AccountView({
     };
   });
   const [registerError, setRegisterError] = useState('');
+  const [registerStep, setRegisterStep] = useState(() => loadRegisterDraft()?.registerStep || 'form');
   const [otpSentEmail, setOtpSentEmail] = useState(() => loadRegisterDraft()?.otpSentEmail || '');
   const [otpStatusMsg, setOtpStatusMsg] = useState(() => loadRegisterDraft()?.otpStatusMsg || '');
   const [otpSending, setOtpSending] = useState(false);
@@ -154,6 +155,7 @@ export default function AccountView({
     try {
       sessionStorage.setItem(REGISTER_DRAFT_KEY, JSON.stringify({
         authMode,
+        registerStep,
         registerData,
         otpSentEmail,
         otpStatusMsg,
@@ -162,7 +164,7 @@ export default function AccountView({
     } catch {
       // ignore storage quota errors
     }
-  }, [currentUser, authMode, registerData, otpSentEmail, otpStatusMsg, otpCooldownUntil]);
+  }, [currentUser, authMode, registerStep, registerData, otpSentEmail, otpStatusMsg, otpCooldownUntil]);
 
   useEffect(() => {
     const syncRemaining = () => {
@@ -349,9 +351,9 @@ export default function AccountView({
         setRegisterError('يرجى إدخال بريد إلكتروني صحيح لتأكيد ملكيته بالرمز الرقمي');
         return;
       }
-      const cleanOtp = sanitizeString(registerData.otpCode, 6);
-      if (!/^\d{6}$/.test(cleanOtp)) {
-        setRegisterError('يرجى طلب وإدخال رمز التحقق المكون من 6 أرقام المرسل لبريدك');
+      const emailDomain = cleanEmail.toLowerCase().split('@')[1] || '';
+      if (COMMON_EMAIL_DOMAIN_TYPOS[emailDomain]) {
+        setRegisterError(`البريد الإلكتروني غير صحيح (هل تقصد @${COMMON_EMAIL_DOMAIN_TYPOS[emailDomain]}؟)، يرجى تصحيحه والمحاولة مجدداً`);
         return;
       }
     }
@@ -364,6 +366,38 @@ export default function AccountView({
     if (cleanPass !== cleanConfirm) {
       setRegisterError('كلمتا المرور غير متطابقتين');
       return;
+    }
+
+    // Step 1 -> Step 2 (Send OTP and open OTP verification view after saving form data)
+    if (authProviders?.emailOtpEnabled && registerStep === 'form') {
+      const normalizedEmail = cleanEmail.toLowerCase();
+      if (otpSentEmail === normalizedEmail && otpCooldown > 0) {
+        setRegisterStep('otp');
+        return;
+      }
+      if (typeof onSendEmailOtp === 'function') {
+        setOtpSending(true);
+        const otpRes = await onSendEmailOtp(normalizedEmail, honeypotValue);
+        setOtpSending(false);
+        if (otpRes?.success) {
+          setOtpSentEmail(normalizedEmail);
+          setOtpCooldownUntil(Date.now() + 120 * 1000);
+          setOtpCooldown(120);
+          setOtpStatusMsg(otpRes.message || 'تم إرسال رمز التحقق إلى بريدك الإلكتروني');
+          setRegisterStep('otp');
+        } else {
+          setRegisterError(otpRes?.message || 'تعذر إرسال رمز التحقق، يرجى التأكد من البريد الإلكتروني');
+        }
+      }
+      return;
+    }
+
+    if (authProviders?.emailOtpEnabled) {
+      const cleanOtp = sanitizeString(registerData.otpCode, 6);
+      if (!/^\d{6}$/.test(cleanOtp)) {
+        setRegisterError('يرجى إدخال رمز التحقق المكون من 6 أرقام المرسل لبريدك');
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -387,11 +421,17 @@ export default function AccountView({
 
       if (result?.success) {
         try { sessionStorage.removeItem(REGISTER_DRAFT_KEY); } catch {}
+        setRegisterStep('form');
+        if (!isPendingCheckout && typeof onNavigateHome === 'function') {
+          onNavigateHome();
+        }
       } else if (result && !result.success) {
-        setRegisterError(result.message || 'حدث خطأ أثناء إنشاء الحساب، يرجى المحاولة مرة أخرى');
+        setRegisterStep('form');
+        setRegisterError(result.message || 'رمز التحقق غير صحيح أو تعذر إنشاء الحساب، يرجى المراجعة والمحاولة مجدداً');
       }
     } catch (err) {
       setIsSubmitting(false);
+      setRegisterStep('form');
       setRegisterError(err?.message || 'حدث خطأ غير متوقع أثناء التسجيل. يرجى المحاولة لاحقاً.');
     }
   };
@@ -710,6 +750,93 @@ export default function AccountView({
                 onChange={(e) => setHoneypotValue(e.target.value)}
                 className="hidden"
               />
+
+              {authProviders?.emailOtpEnabled && registerStep === 'otp' ? (
+                /* STEP 2: Dedicated Email OTP Verification View */
+                <div className="bg-pink-50/70 border border-pink-200/80 rounded-3xl p-5 sm:p-6 space-y-4 animate-fadeIn">
+                  <div className="text-center space-y-1.5">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#DF7E93] text-white flex items-center justify-center shadow-sm">
+                      <KeyRound className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-base sm:text-lg font-black text-slate-900">تأكيد البريد الإلكتروني</h3>
+                    <p className="text-xs text-slate-600 font-medium">
+                      أدخل رمز التحقق المكون من 6 أرقام المرسل إلى:{' '}
+                      <span className="font-bold text-slate-900" dir="ltr">{otpSentEmail || registerData.email}</span>
+                    </p>
+                  </div>
+
+                  <input
+                    id="reg-otp"
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    autoFocus
+                    maxLength={6}
+                    dir="ltr"
+                    placeholder="000000"
+                    value={registerData.otpCode}
+                    onChange={(e) =>
+                      setRegisterData({
+                        ...registerData,
+                        otpCode: e.target.value.replace(/[^0-9]/g, '').slice(0, 6)
+                      })
+                    }
+                    className="w-full bg-white border-2 border-pink-200 focus:border-[#DF7E93] rounded-2xl py-3.5 px-4 text-center text-xl font-black tracking-[0.45em] outline-none font-mono"
+                  />
+
+                  {otpStatusMsg && (
+                    <p className="text-xs font-bold text-emerald-700 flex items-center justify-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{otpStatusMsg}</span>
+                    </p>
+                  )}
+
+                  {registerError && (
+                    <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{registerError}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d36b82] hover:to-pink-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{isSubmitting ? 'جاري التحقق وإنشاء الحساب...' : 'تأكيد الرمز والدخول للمتجر'}</span>
+                  </button>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRegisterError('');
+                        setRegisterStep('form');
+                      }}
+                      className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>العودة لتعديل البيانات أو البريد</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleRequestEmailOtp}
+                      disabled={otpSending || otpCooldown > 0}
+                      className="text-xs font-bold text-[#DF7E93] disabled:opacity-50"
+                    >
+                      {otpSending
+                        ? 'جاري الإرسال...'
+                        : otpCooldown > 0
+                          ? `إعادة الإرسال بعد ${otpCooldown >= 60 ? `${Math.floor(otpCooldown / 60)}:${String(otpCooldown % 60).padStart(2, '0')}` : `${otpCooldown}ث`}`
+                          : 'إعادة إرسال الرمز'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* STEP 1: Registration Form (Passwords below Email, above Address) */
+                <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Full Name */}
                 <div className="space-y-1.5">
@@ -750,94 +877,74 @@ export default function AccountView({
               {/* Email */}
               <div className="space-y-1.5">
                 <label htmlFor="reg-email" className="block text-xs font-bold text-slate-700">
-                  {authProviders?.emailOtpEnabled ? 'البريد الإلكتروني (للتأكيد برمز التحقق) *' : 'البريد الإلكتروني (اختياري)'}
+                  {authProviders?.emailOtpEnabled ? 'البريد الإلكتروني (سيتم إرسال رمز التحقق إليه بعد الحفظ) *' : 'البريد الإلكتروني (اختياري)'}
                 </label>
-                <div className="flex gap-2">
-                  <input
-                    id="reg-email"
-                    type="email"
-                    required={Boolean(authProviders?.emailOtpEnabled)}
-                    maxLength={100}
-                    placeholder="name@example.com"
-                    value={registerData.email}
-                    onChange={(e) => {
-                      const nextEmail = e.target.value;
-                      setRegisterData({ ...registerData, email: nextEmail, otpCode: '' });
-                      if (otpStatusMsg) setOtpStatusMsg('');
-                      if (registerError) setRegisterError('');
-                      if (otpSentEmail && nextEmail.trim().toLowerCase() !== otpSentEmail) {
-                        setOtpSentEmail('');
-                        setOtpCooldownUntil(0);
-                        setOtpCooldown(0);
-                      } else if (!otpSentEmail && otpCooldownUntil > 0) {
-                        setOtpCooldownUntil(0);
-                        setOtpCooldown(0);
-                      }
-                    }}
-                    className="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
-                    dir="ltr"
-                  />
-                  {authProviders?.emailOtpEnabled && (
-                    <button
-                      type="button"
-                      onClick={handleRequestEmailOtp}
-                      disabled={otpSending || otpCooldown > 0}
-                      className="shrink-0 bg-[#DF7E93] text-white text-[11px] font-bold px-3.5 rounded-2xl transition-all disabled:opacity-50"
-                    >
-                      {otpSending
-                        ? 'إرسال...'
-                        : otpCooldown > 0
-                          ? (otpCooldown >= 60
-                              ? `${Math.floor(otpCooldown / 60)}:${String(otpCooldown % 60).padStart(2, '0')}`
-                              : `${otpCooldown}ث`)
-                          : otpSentEmail
-                            ? 'إعادة إرسال'
-                            : 'إرسال الرمز'}
-                    </button>
-                  )}
-                </div>
+                <input
+                  id="reg-email"
+                  type="email"
+                  required={Boolean(authProviders?.emailOtpEnabled)}
+                  maxLength={100}
+                  placeholder="name@example.com"
+                  value={registerData.email}
+                  onChange={(e) => {
+                    const nextEmail = e.target.value;
+                    setRegisterData({ ...registerData, email: nextEmail, otpCode: '' });
+                    if (otpStatusMsg) setOtpStatusMsg('');
+                    if (registerError) setRegisterError('');
+                    if (otpSentEmail && nextEmail.trim().toLowerCase() !== otpSentEmail) {
+                      setOtpSentEmail('');
+                      setOtpCooldownUntil(0);
+                      setOtpCooldown(0);
+                    } else if (!otpSentEmail && otpCooldownUntil > 0) {
+                      setOtpCooldownUntil(0);
+                      setOtpCooldown(0);
+                    }
+                  }}
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+                  dir="ltr"
+                />
               </div>
 
-              {/* 6-Digit Email OTP Input when SMTP verification is active */}
-              {authProviders?.emailOtpEnabled && (
-                <div className="bg-pink-50/70 border border-pink-200/80 rounded-2xl p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="reg-otp" className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <KeyRound className="w-3.5 h-3.5 text-[#DF7E93]" />
-                      <span>رمز التحقق الرقمي المرسل لبريدك (6 أرقام) *</span>
-                    </label>
+              {/* Passwords (Moved up below Email and above Address) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="reg-pwd" className="block text-xs font-bold text-slate-700">كلمة المرور *</label>
+                  <div className="relative">
+                    <input
+                      id="reg-pwd"
+                      type={showRegPassword ? 'text' : 'password'}
+                      required
+                      maxLength={64}
+                      placeholder="••••••••"
+                      value={registerData.password}
+                      onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 pr-10 text-xs font-bold outline-none"
+                    />
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => setShowRegPassword(!showRegPassword)}
+                      className="absolute left-3 top-2.5 text-slate-400 hover:text-slate-600 focus:outline-none"
+                    >
+                      {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
-                  <input
-                    id="reg-otp"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    maxLength={6}
-                    dir="ltr"
-                    placeholder="000000"
-                    value={registerData.otpCode}
-                    onChange={(e) =>
-                      setRegisterData({
-                        ...registerData,
-                        otpCode: e.target.value.replace(/[^0-9]/g, '').slice(0, 6)
-                      })
-                    }
-                    className="w-full bg-white border border-pink-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-4 text-center text-base font-black tracking-[0.4em] outline-none font-mono"
-                  />
-                  {otpStatusMsg && (
-                    <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>{otpStatusMsg}</span>
-                    </p>
-                  )}
-                  {registerError && (
-                    <p className="text-[11px] font-bold text-rose-700 flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-xl px-2.5 py-2">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
-                      <span>{registerError}</span>
-                    </p>
-                  )}
                 </div>
-              )}
+
+                <div className="space-y-1.5">
+                  <label htmlFor="reg-pwd-confirm" className="block text-xs font-bold text-slate-700">تأكيد كلمة المرور *</label>
+                  <input
+                    id="reg-pwd-confirm"
+                    type={showRegPassword ? 'text' : 'password'}
+                    required
+                    maxLength={64}
+                    placeholder="••••••••"
+                    value={registerData.confirmPassword}
+                    onChange={(e) => setRegisterData({ ...registerData, confirmPassword: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
+                  />
+                </div>
+              </div>
 
               {/* Location & Short National Address (OR rule, 100% theme-aware) */}
               {(() => {
@@ -956,47 +1063,6 @@ export default function AccountView({
                 );
               })()}
 
-              {/* Passwords */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="reg-pwd" className="block text-xs font-bold text-slate-700">كلمة المرور *</label>
-                  <div className="relative">
-                    <input
-                      id="reg-pwd"
-                      type={showRegPassword ? 'text' : 'password'}
-                      required
-                      maxLength={64}
-                      placeholder="••••••••"
-                      value={registerData.password}
-                      onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 pr-10 text-xs font-bold outline-none"
-                    />
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      onClick={() => setShowRegPassword(!showRegPassword)}
-                      className="absolute left-3 top-2.5 text-slate-400 hover:text-slate-600 focus:outline-none"
-                    >
-                      {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="reg-pwd-confirm" className="block text-xs font-bold text-slate-700">تأكيد كلمة المرور *</label>
-                  <input
-                    id="reg-pwd-confirm"
-                    type={showRegPassword ? 'text' : 'password'}
-                    required
-                    maxLength={64}
-                    placeholder="••••••••"
-                    value={registerData.confirmPassword}
-                    onChange={(e) => setRegisterData({ ...registerData, confirmPassword: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
-                  />
-                </div>
-              </div>
-
               {registerError && (
                 <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold animate-fadeIn">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1006,12 +1072,22 @@ export default function AccountView({
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || otpSending}
                 className="w-full bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d36b82] hover:to-pink-600 text-white font-black py-3.5 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm active:scale-[0.99] disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
-                <span>{isSubmitting ? 'جاري إنشاء الحساب...' : 'إنشاء الحساب وتفعيل العضوية الملكية'}</span>
+                <span>
+                  {otpSending
+                    ? 'جاري إرسال رمز التحقق...'
+                    : isSubmitting
+                      ? 'جاري إنشاء الحساب...'
+                      : authProviders?.emailOtpEnabled
+                        ? 'حفظ وإرسال رمز التحقق'
+                        : 'إنشاء الحساب وتفعيل العضوية الملكية'}
+                </span>
               </button>
+                </>
+              )}
             </form>
           )}
         </div>
