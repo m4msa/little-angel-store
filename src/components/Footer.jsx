@@ -197,20 +197,34 @@ export default function Footer({ storeSettings }) {
           )}
         </div>
 
-        <div className="border-t border-pink-200/80 pt-6 flex flex-col items-center text-center gap-2.5">
-          <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-relaxed">
+        <div
+          className="theme-exempt border-t border-pink-200/80 pt-6 flex flex-col items-center text-center gap-2.5"
+          style={{ color: 'var(--store-footer-signature-text, #0F172A)' }}
+        >
+          <p className="text-sm sm:text-base font-extrabold leading-relaxed">
             جميع الحقوق محفوظة لصالح شركة{' '}
-            <span className="font-black tracking-wider text-brand-700">A.M.A</span>{' '}
+            <span
+              className="font-black tracking-wider"
+              style={{ color: 'var(--store-footer-signature-accent, #BE185D)' }}
+            >
+              A.M.A
+            </span>{' '}
             البرمجية 2026
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-5 text-xs sm:text-sm font-semibold text-slate-700">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-5 text-xs sm:text-sm font-semibold">
             <span className="inline-flex items-center gap-1.5 tracking-wide" dir="ltr">
-              <Phone className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+              <Phone
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: 'var(--store-footer-signature-accent, #BE185D)' }}
+              />
               <span>+967 775302137</span>
             </span>
-            <span className="hidden sm:inline text-pink-300">•</span>
+            <span className="hidden sm:inline opacity-50">•</span>
             <span className="inline-flex items-center gap-1.5 tracking-wide" dir="ltr">
-              <Mail className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+              <Mail
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: 'var(--store-footer-signature-accent, #BE185D)' }}
+              />
               <span>msaawadi2016@gmail.com</span>
             </span>
           </div>

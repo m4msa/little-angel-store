@@ -586,6 +586,15 @@ export function applyThemeCssVars(settings = {}, activeScope = 'storefront') {
   const c = resolveThemeColors(settings);
   const root = document.documentElement;
 
+  const ensureContrast = (bgHex, fgHex, minRatio = 4.5) => {
+    if (getContrastRatio(bgHex, fgHex) >= minRatio) return fgHex;
+    return getContrastRatio(bgHex, '#0F172A') >= getContrastRatio(bgHex, '#FFFFFF')
+      ? '#0F172A'
+      : '#FFFFFF';
+  };
+  const safeFooterSigText = ensureContrast(c.footerBgColor, c.footerTextColor, 4.5);
+  const safeFooterSigAccent = ensureContrast(c.footerBgColor, c.buttonBgColor, 3.5);
+
   const varMap = {
     // 1. Storefront Chrome & Base
     '--store-header-bg': c.headerBgColor,
@@ -610,6 +619,8 @@ export function applyThemeCssVars(settings = {}, activeScope = 'storefront') {
     '--store-mobilenav-text': c.mobileNavTextColor,
     '--store-footer-bg': c.footerBgColor,
     '--store-footer-text': c.footerTextColor,
+    '--store-footer-signature-text': safeFooterSigText,
+    '--store-footer-signature-accent': safeFooterSigAccent,
 
     // 2. Hero & Visual Categories
     '--hero-section-bg': c.heroSectionBgColor,
