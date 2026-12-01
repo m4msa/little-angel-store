@@ -457,7 +457,39 @@ export default function AccountView({
           </button>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-pink-200/80 shadow-md space-y-6">
+        <div className="bg-white rounded-3xl p-5 sm:p-10 border border-pink-200/80 shadow-md space-y-5">
+          {/* Prominent Top Tab Switcher (تسجيل الدخول / إنشاء حساب جديد) */}
+          <div className="flex gap-2 bg-pink-50/70 border-2 border-pink-200/80 p-1.5 rounded-2xl shadow-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login');
+                setLoginError('');
+              }}
+              className={`flex-1 py-3.5 px-3 text-xs sm:text-sm font-black rounded-xl transition-all ${
+                authMode === 'login'
+                  ? 'bg-gradient-to-r from-[#DF7E93] to-pink-500 text-white shadow-md'
+                  : 'bg-white text-slate-800 border border-slate-200 hover:border-[#DF7E93] shadow-xs'
+              }`}
+            >
+              تسجيل الدخول
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('register');
+                setRegisterError('');
+              }}
+              className={`flex-1 py-3.5 px-3 text-xs sm:text-sm font-black rounded-xl transition-all ${
+                authMode === 'register'
+                  ? 'bg-gradient-to-r from-[#DF7E93] to-pink-500 text-white shadow-md'
+                  : 'bg-white text-slate-800 border border-slate-200 hover:border-[#DF7E93] shadow-xs'
+              }`}
+            >
+              إنشاء حساب جديد
+            </button>
+          </div>
+
           {/* Header Branding */}
           <div className="text-center space-y-2">
             <div className="w-16 h-16 mx-auto rounded-3xl bg-pink-100/70 text-[#DF7E93] flex items-center justify-center shadow-inner">
@@ -487,38 +519,6 @@ export default function AccountView({
               </div>
             </div>
           )}
-
-          {/* Tab Switcher (دخول / إنشاء حساب) */}
-          <div className="flex bg-slate-100 p-1 rounded-2xl">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login');
-                setLoginError('');
-              }}
-              className={`flex-1 py-3 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-                authMode === 'login'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              تسجيل الدخول
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('register');
-                setRegisterError('');
-              }}
-              className={`flex-1 py-3 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-                authMode === 'register'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              إنشاء حساب جديد
-            </button>
-          </div>
 
           {/* Google OAuth Button (Only rendered when GOOGLE_CLIENT_ID is active on server) */}
           {authProviders?.googleEnabled && authProviders?.googleClientId && (
