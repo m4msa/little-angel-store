@@ -112,6 +112,7 @@ export default function AccountView({
   const [otpSentEmail, setOtpSentEmail] = useState(() => loadRegisterDraft()?.otpSentEmail || '');
   const [otpStatusMsg, setOtpStatusMsg] = useState(() => loadRegisterDraft()?.otpStatusMsg || '');
   const [otpSending, setOtpSending] = useState(false);
+  const [honeypotValue, setHoneypotValue] = useState('');
   const [otpCooldownUntil, setOtpCooldownUntil] = useState(() => Number(loadRegisterDraft()?.otpCooldownUntil || 0));
   const [otpCooldown, setOtpCooldown] = useState(() => {
     const until = Number(loadRegisterDraft()?.otpCooldownUntil || 0);
@@ -361,7 +362,7 @@ export default function AccountView({
     if (typeof onSendEmailOtp !== 'function') return;
 
     setOtpSending(true);
-    const res = await onSendEmailOtp(cleanEmail);
+    const res = await onSendEmailOtp(cleanEmail, honeypotValue);
     setOtpSending(false);
 
     if (res?.success) {
@@ -631,6 +632,17 @@ export default function AccountView({
           {/* ===================== TAB 2: REGISTER FORM ===================== */}
           {authMode === 'register' && (
             <form onSubmit={handleRegisterSubmit} className="space-y-4 pt-2">
+              {/* Hidden honeypot field to trap automated spam bots */}
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                value={honeypotValue}
+                onChange={(e) => setHoneypotValue(e.target.value)}
+                className="hidden"
+              />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Full Name */}
                 <div className="space-y-1.5">

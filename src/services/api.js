@@ -254,10 +254,10 @@ export const api = {
     });
   },
 
-  async sendEmailOtp(email) {
+  async sendEmailOtp(email, hpField = '') {
     return request('/auth/send-otp', {
       method: 'POST',
-      body: { email }
+      body: { email, hp_field: hpField }
     });
   },
 

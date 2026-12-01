@@ -257,13 +257,32 @@ const authLimiter = rateLimit({
   message: { error: 'محاولات تسجيل دخول كثيرة، يرجى الانتظار 15 دقيقة.' }
 });
 
-// OTP sending limiter: max 6 codes per 15 minutes per IP
+// Helper: extract real client IP behind Cloudflare / local Vite proxy
+function getClientIp(req) {
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim();
+  return req.ip || 'unknown';
+}
+
+// OTP sending limiter: max 5 codes per 15 minutes per IP + max 10 per hour per IP
 const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 6,
+  max: 5,
+  keyGenerator: getClientIp,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'تم إرسال عدد كبير من رموز التحقق، يرجى الانتظار قليلاً.' }
+  message: { success: false, message: 'تم إرسال عدد كبير من رموز التحقق من جهازك، يرجى الانتظار 15 دقيقة.' }
+});
+
+const otpHourlyLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  keyGenerator: getClientIp,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'تم تجاوز الحد الأقصى لطلبات التحقق بالساعة، يرجى المحاولة لاحقاً.' }
 });
 
 // Email OTP & OAuth Config (supports .env OR Admin Panel persisted .auth_secrets.json)
@@ -331,11 +350,46 @@ function getMailTransporter() {
   return cachedTransporter;
 }
 
-// In-memory hashed OTP store (email -> { hash, salt, expiresAt, attempts, lastSentAt })
+// In-memory hashed OTP store (email -> { hash, salt, expiresAt, attempts, lastSentAt, hourlyCount, hourlyWindowStart })
 const emailOtpStore = new Map();
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_COOLDOWN_MS = 120 * 1000; // 120 seconds (2 minutes)
 const OTP_MAX_ATTEMPTS = 5;
+const OTP_MAX_PER_EMAIL_PER_HOUR = 3;
+const MAX_OTP_STORE_SIZE = 5000;
+
+// Global SMTP flood circuit breaker (protects Gmail 500/day quota against distributed botnets)
+const OTP_GLOBAL_HOURLY_CAP = 40;
+const OTP_GLOBAL_DAILY_CAP = 250;
+let otpGlobalSendTimestamps = [];
+
+function checkAndRecordGlobalSmtpQuota(recordSend = false) {
+  const now = Date.now();
+  const oneDayAgo = now - 24 * 60 * 60 * 1000;
+  const oneHourAgo = now - 60 * 60 * 1000;
+  otpGlobalSendTimestamps = otpGlobalSendTimestamps.filter((ts) => ts > oneDayAgo);
+  const lastHourCount = otpGlobalSendTimestamps.filter((ts) => ts > oneHourAgo).length;
+
+  if (lastHourCount >= OTP_GLOBAL_HOURLY_CAP || otpGlobalSendTimestamps.length >= OTP_GLOBAL_DAILY_CAP) {
+    return false;
+  }
+  if (recordSend) {
+    otpGlobalSendTimestamps.push(now);
+  }
+  return true;
+}
+
+function pruneExpiredOtpEntries() {
+  const now = Date.now();
+  for (const [k, v] of emailOtpStore.entries()) {
+    if (!v || v.expiresAt < now) emailOtpStore.delete(k);
+  }
+  while (emailOtpStore.size >= MAX_OTP_STORE_SIZE) {
+    const oldestKey = emailOtpStore.keys().next().value;
+    if (!oldestKey) break;
+    emailOtpStore.delete(oldestKey);
+  }
+}
 
 function hashOtpCode(email, code, salt) {
   return crypto
@@ -1169,6 +1223,9 @@ const COMMON_EMAIL_DOMAIN_TYPOS = {
   'icloud.con': 'icloud.com'
 };
 
+const mxDomainCache = new Map();
+const MX_CACHE_TTL_MS = 10 * 60 * 1000;
+
 async function verifyEmailDomainMx(email) {
   const domain = String(email || '').split('@')[1]?.toLowerCase().trim();
   if (!domain || !domain.includes('.')) return { valid: false };
@@ -1176,6 +1233,17 @@ async function verifyEmailDomainMx(email) {
   if (COMMON_EMAIL_DOMAIN_TYPOS[domain]) {
     return { valid: false, suggestion: COMMON_EMAIL_DOMAIN_TYPOS[domain] };
   }
+
+  const cached = mxDomainCache.get(domain);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
+
+  const cacheAndReturn = (result) => {
+    if (mxDomainCache.size > 1000) mxDomainCache.clear();
+    mxDomainCache.set(domain, { result, expiresAt: Date.now() + MX_CACHE_TTL_MS });
+    return result;
+  };
 
   const withTimeout = (promise, ms = 3500) =>
     Promise.race([
@@ -1186,28 +1254,33 @@ async function verifyEmailDomainMx(email) {
   try {
     const mxRecords = await withTimeout(dns.promises.resolveMx(domain));
     if (Array.isArray(mxRecords) && mxRecords.length > 0) {
-      return { valid: true };
+      return cacheAndReturn({ valid: true });
     }
-    return { valid: false };
+    return cacheAndReturn({ valid: false });
   } catch (err) {
     if (err?.code === 'ENOTFOUND' || err?.code === 'ENODATA' || err?.code === 'ENOTIMP') {
       try {
         const aRecords = await withTimeout(dns.promises.resolve4(domain));
-        if (Array.isArray(aRecords) && aRecords.length > 0) return { valid: true };
+        if (Array.isArray(aRecords) && aRecords.length > 0) return cacheAndReturn({ valid: true });
       } catch (aErr) {
         if (aErr?.code === 'ENOTFOUND' || aErr?.code === 'ENODATA') {
-          return { valid: false };
+          return cacheAndReturn({ valid: false });
         }
       }
-      return { valid: false };
+      return cacheAndReturn({ valid: false });
     }
     // Fail open on transient DNS timeouts so legitimate users aren't blocked
     return { valid: true };
   }
 }
 
-app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
+app.post('/api/auth/send-otp', otpLimiter, otpHourlyLimiter, async (req, res) => {
   try {
+    // Silent honeypot trap against automated bot submissions
+    if (req.body?.hp_field && String(req.body.hp_field).trim() !== '') {
+      return res.status(400).json({ success: false, message: 'طلب غير صالح' });
+    }
+
     const cfg = getRuntimeAuthConfig();
     if (!cfg.emailOtpEnabled) {
       return res.status(503).json({
@@ -1248,6 +1321,25 @@ app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
       });
     }
 
+    const now = Date.now();
+    const withinHour = prevRecord && prevRecord.hourlyWindowStart && (now - prevRecord.hourlyWindowStart < 60 * 60 * 1000);
+    const currentEmailHourlyCount = withinHour ? (prevRecord.hourlyCount || 0) : 0;
+    if (currentEmailHourlyCount >= OTP_MAX_PER_EMAIL_PER_HOUR) {
+      return res.status(429).json({
+        success: false,
+        message: 'تم الوصول للحد الأقصى لإرسال الرموز لهذا البريد خلال ساعة، يرجى المحاولة لاحقاً'
+      });
+    }
+
+    if (!checkAndRecordGlobalSmtpQuota(false)) {
+      return res.status(503).json({
+        success: false,
+        message: 'الخدمة مشغولة حالياً بسبب كثرة الطلبات، يرجى المحاولة بعد قليل'
+      });
+    }
+
+    pruneExpiredOtpEntries();
+
     const otpCode = crypto.randomInt(100000, 1000000).toString();
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = hashOtpCode(cleanEmail, otpCode, salt);
@@ -1273,12 +1365,15 @@ app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
       `
     });
 
+    checkAndRecordGlobalSmtpQuota(true);
     emailOtpStore.set(cleanEmail, {
       hash,
       salt,
       expiresAt: Date.now() + OTP_TTL_MS,
       attempts: 0,
-      lastSentAt: Date.now()
+      lastSentAt: Date.now(),
+      hourlyWindowStart: withinHour ? prevRecord.hourlyWindowStart : now,
+      hourlyCount: currentEmailHourlyCount + 1
     });
 
     res.json({

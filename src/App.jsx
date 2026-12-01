@@ -1176,9 +1176,9 @@ export default function App() {
     }
   };
 
-  const handleSendEmailOtp = async (email) => {
+  const handleSendEmailOtp = async (email, hpField = '') => {
     try {
-      const res = await api.sendEmailOtp(email);
+      const res = await api.sendEmailOtp(email, hpField);
       return { success: true, message: res?.message || 'تم إرسال رمز التحقق إلى بريدك الإلكتروني' };
     } catch (err) {
       return { success: false, message: err?.message || 'تعذر إرسال رمز التحقق حالياً' };
