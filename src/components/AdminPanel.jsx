@@ -5,7 +5,7 @@ import {
   X, LogOut, Store, Eye, EyeOff, Percent, Palette, Video, MessageCircle, Phone, Mail, MapPin, Sparkles,
   Tag, Search, CheckCircle2, AlertTriangle, AlertCircle, Star, Power, ThumbsUp,
   Users, UserCheck, Shield, ShieldCheck, Key, Lock, Unlock, Sliders, CheckSquare, Square, UserPlus, Ruler, Link2,
-  ArrowRight, RotateCcw
+  ArrowRight, RotateCcw, ArrowUpDown, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { 
   sanitizeString, 
@@ -515,6 +515,16 @@ export default function AdminPanel({
   const [productSearch, setProductSearch] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
   const [productStockFilter, setProductStockFilter] = useState('all');
+  const [productSort, setProductSort] = useState({ key: null, direction: 'asc' });
+
+  const handleProductSort = (key) => {
+    setProductSort((prev) => {
+      if (prev.key === key) {
+        return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
+      }
+      return { key, direction: 'asc' };
+    });
+  };
 
   const filteredProducts = safeProducts.filter(prod => {
     if (!prod) return false;
@@ -527,6 +537,31 @@ export default function AdminPanel({
       (productStockFilter === 'inStock' ? prod.inStock !== false : prod.inStock === false);
     return matchesSearch && matchesCategory && matchesStock;
   });
+
+  const sortedFilteredProducts = useMemo(() => {
+    if (!productSort.key) return filteredProducts;
+    const dir = productSort.direction === 'asc' ? 1 : -1;
+    const getCategoryLabel = (prod) =>
+      safeCategories.find(c => c && c.id === prod.category)?.name || prod.category || '';
+
+    return [...filteredProducts].sort((a, b) => {
+      if (productSort.key === 'name') {
+        return dir * String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+      }
+      if (productSort.key === 'category') {
+        return dir * String(getCategoryLabel(a)).localeCompare(String(getCategoryLabel(b)), 'ar');
+      }
+      if (productSort.key === 'price') {
+        return dir * ((Number(a.price) || 0) - (Number(b.price) || 0));
+      }
+      if (productSort.key === 'inStock') {
+        const rankA = a.inStock !== false ? 0 : 1;
+        const rankB = b.inStock !== false ? 0 : 1;
+        return dir * (rankA - rankB);
+      }
+      return 0;
+    });
+  }, [filteredProducts, productSort, safeCategories]);
 
   // Orders Filter & Search
   const [orderSearch, setOrderSearch] = useState('');
@@ -1497,16 +1532,68 @@ export default function AdminPanel({
                 <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
                   <tr>
                     <th className="p-4">الصورة</th>
-                    <th className="p-4">اسم المنتج</th>
-                    <th className="p-4">القسم</th>
-                    <th className="p-4">السعر</th>
+                    <th className="p-4">
+                      <button
+                        type="button"
+                        onClick={() => handleProductSort('name')}
+                        className={`inline-flex items-center gap-1.5 hover:text-[#DF7E93] transition-colors ${productSort.key === 'name' ? 'text-[#DF7E93] font-black' : ''}`}
+                      >
+                        <span>اسم المنتج</span>
+                        {productSort.key === 'name' ? (
+                          productSort.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ArrowUpDown className="w-3.5 h-3.5 opacity-50" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="p-4">
+                      <button
+                        type="button"
+                        onClick={() => handleProductSort('category')}
+                        className={`inline-flex items-center gap-1.5 hover:text-[#DF7E93] transition-colors ${productSort.key === 'category' ? 'text-[#DF7E93] font-black' : ''}`}
+                      >
+                        <span>القسم</span>
+                        {productSort.key === 'category' ? (
+                          productSort.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ArrowUpDown className="w-3.5 h-3.5 opacity-50" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="p-4">
+                      <button
+                        type="button"
+                        onClick={() => handleProductSort('price')}
+                        className={`inline-flex items-center gap-1.5 hover:text-[#DF7E93] transition-colors ${productSort.key === 'price' ? 'text-[#DF7E93] font-black' : ''}`}
+                      >
+                        <span>السعر</span>
+                        {productSort.key === 'price' ? (
+                          productSort.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ArrowUpDown className="w-3.5 h-3.5 opacity-50" />
+                        )}
+                      </button>
+                    </th>
                     <th className="p-4">الخيارات</th>
-                    <th className="p-4">المخزون</th>
+                    <th className="p-4">
+                      <button
+                        type="button"
+                        onClick={() => handleProductSort('inStock')}
+                        className={`inline-flex items-center gap-1.5 hover:text-[#DF7E93] transition-colors ${productSort.key === 'inStock' ? 'text-[#DF7E93] font-black' : ''}`}
+                      >
+                        <span>المخزون</span>
+                        {productSort.key === 'inStock' ? (
+                          productSort.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ArrowUpDown className="w-3.5 h-3.5 opacity-50" />
+                        )}
+                      </button>
+                    </th>
                     <th className="p-4 text-center">إجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredProducts.map((prod) => (
+                  {sortedFilteredProducts.map((prod) => (
                     <tr key={prod.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="p-4">
                         <div className="relative inline-block">
