@@ -2031,17 +2031,17 @@ export default function AdminPanel({
                     </button>
                   </div>
 
-                  {/* 10 Full-Site Quick Preset Themes */}
+                  {/* 50 Full-Site Quick Preset Themes */}
                   <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black text-slate-900">
-                        ثيمات ألوان كاملة جاهزة للموقع (10 ثيمات بضغطة زر):
+                        ثيمات ألوان كاملة جاهزة للموقع ({PRESET_COLOR_THEMES.length} ثيماً بضغطة زر):
                       </span>
                       <span className="text-[10px] text-slate-500 font-bold hidden sm:inline">
-                        تطبق تناسقاً كاملاً ويمكنك تعديل أي عنصر بعدها
+                        تطبق تناسقاً كاملاً مع شارات الخصم ويمكنك تعديل أي عنصر بعدها
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 max-h-72 overflow-y-auto pr-0.5">
                       {PRESET_COLOR_THEMES.map((preset) => {
                         const isSelected =
                           (settingsForm.headerBgColor || '').toUpperCase() === preset.primary.toUpperCase() &&

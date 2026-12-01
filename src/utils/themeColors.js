@@ -184,6 +184,7 @@ function buildPresetColors({
   border,
   softSurface,
   darkLink,
+  badge,
   instantBuy = '#0B7D52',
   star = '#FBBF24'
 }) {
@@ -223,6 +224,8 @@ function buildPresetColors({
     embroideryAccentColor: primary,
     productInnerAddCartBgColor: primary,
     instantBuyBtnBgColor: instantBuy,
+    discountBadgeBgColor: badge || primary,
+    discountBadgeTextColor: '#FFFFFF',
     freeShippingBoxBgColor: softSurface,
     freeShippingBarBgColor: border,
     freeShippingBarFillColor: primary,
@@ -241,168 +244,69 @@ function buildPresetColors({
   };
 }
 
-export const PRESET_COLOR_THEMES = [
-  {
-    id: 'royal-pink',
-    name: 'وردي ملكي (الافتراضي)',
-    primary: '#DF7E93',
-    secondary: '#E88E9F',
-    colors: { ...DEFAULT_THEME_COLORS }
-  },
-  {
-    id: 'blood-red',
-    name: 'أحمر دموي ملكي',
-    primary: '#991B1B',
-    secondary: '#DC2626',
-    colors: buildPresetColors({
-      primary: '#991B1B',
-      secondary: '#DC2626',
-      announcement: '#7F1D1D',
-      bg: '#FEF2F2',
-      footer: '#FEE2E2',
-      border: '#FECACA',
-      softSurface: '#FFF1F2',
-      darkLink: '#7F1D1D',
-      instantBuy: '#065F46'
-    })
-  },
-  {
-    id: 'royal-gold',
-    name: 'ذهبي ملكي أنيق',
-    primary: '#B45309',
-    secondary: '#D97706',
-    colors: buildPresetColors({
-      primary: '#B45309',
-      secondary: '#D97706',
-      announcement: '#92400E',
-      bg: '#FFFBEB',
-      footer: '#FEF3C7',
-      border: '#FDE68A',
-      softSurface: '#FEF9C3',
-      darkLink: '#78350F',
-      instantBuy: '#047857'
-    })
-  },
-  {
-    id: 'emerald-green',
-    name: 'أخضر زمردي راقي',
-    primary: '#059669',
-    secondary: '#10B981',
-    colors: buildPresetColors({
-      primary: '#059669',
-      secondary: '#10B981',
-      announcement: '#065F46',
-      bg: '#ECFDF5',
-      footer: '#D1FAE5',
-      border: '#A7F3D0',
-      softSurface: '#F0FDF4',
-      darkLink: '#064E3B',
-      instantBuy: '#047857'
-    })
-  },
-  {
-    id: 'lavender-purple',
-    name: 'أرجواني لافندر فاخر',
-    primary: '#9333EA',
-    secondary: '#A855F7',
-    colors: buildPresetColors({
-      primary: '#9333EA',
-      secondary: '#A855F7',
-      announcement: '#6B21A8',
-      bg: '#FAF5FF',
-      footer: '#F3E8FF',
-      border: '#E9D5FF',
-      softSurface: '#F5F3FF',
-      darkLink: '#581C87',
-      instantBuy: '#0B7D52'
-    })
-  },
-  {
-    id: 'warm-beige',
-    name: 'بيج رملي دافئ',
-    primary: '#9C7454',
-    secondary: '#C29B78',
-    colors: buildPresetColors({
-      primary: '#9C7454',
-      secondary: '#C29B78',
-      announcement: '#7D5A3E',
-      bg: '#FAF6F0',
-      footer: '#F2E9DC',
-      border: '#E6D7C3',
-      softSurface: '#FBF8F3',
-      darkLink: '#6B4C35',
-      instantBuy: '#0B7D52'
-    })
-  },
-  {
-    id: 'soft-sky',
-    name: 'أزرق سماوي ناعم',
-    primary: '#0284C7',
-    secondary: '#38BDF8',
-    colors: buildPresetColors({
-      primary: '#0284C7',
-      secondary: '#38BDF8',
-      announcement: '#0369A1',
-      bg: '#F0F9FF',
-      footer: '#E0F2FE',
-      border: '#BAE6FD',
-      softSurface: '#F0F9FF',
-      darkLink: '#075985',
-      instantBuy: '#047857'
-    })
-  },
-  {
-    id: 'royal-navy',
-    name: 'كحلي كلاسيكي فخم',
-    primary: '#1E3A8A',
-    secondary: '#3B82F6',
-    colors: buildPresetColors({
-      primary: '#1E3A8A',
-      secondary: '#3B82F6',
-      announcement: '#172554',
-      bg: '#EFF6FF',
-      footer: '#DBEAFE',
-      border: '#BFDBFE',
-      softSurface: '#EFF6FF',
-      darkLink: '#1E3A8A',
-      instantBuy: '#047857'
-    })
-  },
-  {
-    id: 'ruby-rose',
-    name: 'وردي ياقوتي داكن',
-    primary: '#BE185D',
-    secondary: '#E11D48',
-    colors: buildPresetColors({
-      primary: '#BE185D',
-      secondary: '#E11D48',
-      announcement: '#9D174D',
-      bg: '#FFF1F2',
-      footer: '#FFE4E6',
-      border: '#FECDD3',
-      softSurface: '#FFF1F2',
-      darkLink: '#881337',
-      instantBuy: '#0B7D52'
-    })
-  },
-  {
-    id: 'modern-charcoal',
-    name: 'فحمي عصري راقي',
-    primary: '#334155',
-    secondary: '#64748B',
-    colors: buildPresetColors({
-      primary: '#334155',
-      secondary: '#64748B',
-      announcement: '#1E293B',
-      bg: '#F8FAFC',
-      footer: '#E2E8F0',
-      border: '#CBD5E1',
-      softSurface: '#F1F5F9',
-      darkLink: '#0F172A',
-      instantBuy: '#059669'
-    })
-  }
+const PRESET_SPECS = [
+  { id: 'royal-pink', name: 'وردي ملكي (الافتراضي)', primary: '#DF7E93', secondary: '#E88E9F', announcement: '#C9667D', bg: '#FDF1F4', footer: '#FCECEF', border: '#FCE7F3', softSurface: '#FFF5F7', darkLink: '#8F2338', badge: '#DF7E93' },
+  { id: 'blood-red', name: 'أحمر دموي ملكي', primary: '#991B1B', secondary: '#DC2626', announcement: '#7F1D1D', bg: '#FEF2F2', footer: '#FEE2E2', border: '#FECACA', softSurface: '#FFF1F2', darkLink: '#7F1D1D', badge: '#B91C1C' },
+  { id: 'royal-gold', name: 'ذهبي ملكي أنيق', primary: '#B45309', secondary: '#D97706', announcement: '#92400E', bg: '#FFFBEB', footer: '#FEF3C7', border: '#FDE68A', softSurface: '#FEF9C3', darkLink: '#78350F', badge: '#D97706' },
+  { id: 'emerald-green', name: 'أخضر زمردي راقي', primary: '#059669', secondary: '#10B981', announcement: '#065F46', bg: '#ECFDF5', footer: '#D1FAE5', border: '#A7F3D0', softSurface: '#F0FDF4', darkLink: '#064E3B', badge: '#059669' },
+  { id: 'lavender-purple', name: 'أرجواني لافندر فاخر', primary: '#9333EA', secondary: '#A855F7', announcement: '#6B21A8', bg: '#FAF5FF', footer: '#F3E8FF', border: '#E9D5FF', softSurface: '#F5F3FF', darkLink: '#581C87', badge: '#9333EA' },
+  { id: 'warm-beige', name: 'بيج رملي دافئ', primary: '#9C7454', secondary: '#C29B78', announcement: '#7D5A3E', bg: '#FAF6F0', footer: '#F2E9DC', border: '#E6D7C3', softSurface: '#FBF8F3', darkLink: '#6B4C35', badge: '#8B6244' },
+  { id: 'soft-sky', name: 'أزرق سماوي ناعم', primary: '#0284C7', secondary: '#38BDF8', announcement: '#0369A1', bg: '#F0F9FF', footer: '#E0F2FE', border: '#BAE6FD', softSurface: '#F0F9FF', darkLink: '#075985', badge: '#0284C7' },
+  { id: 'royal-navy', name: 'كحلي كلاسيكي فخم', primary: '#1E3A8A', secondary: '#3B82F6', announcement: '#172554', bg: '#EFF6FF', footer: '#DBEAFE', border: '#BFDBFE', softSurface: '#EFF6FF', darkLink: '#1E3A8A', badge: '#1D4ED8' },
+  { id: 'ruby-rose', name: 'وردي ياقوتي داكن', primary: '#BE185D', secondary: '#E11D48', announcement: '#9D174D', bg: '#FFF1F2', footer: '#FFE4E6', border: '#FECDD3', softSurface: '#FFF1F2', darkLink: '#881337', badge: '#E11D48' },
+  { id: 'modern-charcoal', name: 'فحمي عصري راقي', primary: '#334155', secondary: '#64748B', announcement: '#1E293B', bg: '#F8FAFC', footer: '#E2E8F0', border: '#CBD5E1', softSurface: '#F1F5F9', darkLink: '#0F172A', badge: '#475569' },
+  { id: 'crimson-velvet', name: 'قرمزي مخملي', primary: '#B91C1C', secondary: '#EF4444', announcement: '#991B1B', bg: '#FEF2F2', footer: '#FEE2E2', border: '#FECACA', softSurface: '#FEF2F2', darkLink: '#7F1D1D', badge: '#DC2626' },
+  { id: 'burgundy-wine', name: 'عنابي ملكي فاخر', primary: '#881337', secondary: '#BE123C', announcement: '#4C0519', bg: '#FFF1F2', footer: '#FFE4E6', border: '#FECDD3', softSurface: '#FFF1F2', darkLink: '#881337', badge: '#9F1239' },
+  { id: 'coral-blush', name: 'مرجاني مشرق', primary: '#E15B64', secondary: '#F4848B', announcement: '#C2414B', bg: '#FFF5F5', footer: '#FFE3E5', border: '#FECDD3', softSurface: '#FFF5F5', darkLink: '#9F1239', badge: '#E15B64' },
+  { id: 'sunset-peach', name: 'خوخي غروبي ناعم', primary: '#EA580C', secondary: '#FB923C', announcement: '#C2410C', bg: '#FFF7ED', footer: '#FFEDD5', border: '#FED7AA', softSurface: '#FFF7ED', darkLink: '#9A3412', badge: '#EA580C' },
+  { id: 'terracotta-clay', name: 'تيراكوتا دافئ', primary: '#C2410C', secondary: '#EA580C', announcement: '#9A3412', bg: '#FFF7ED', footer: '#FFEDD5', border: '#FDBA74', softSurface: '#FFF7ED', darkLink: '#7C2D12', badge: '#C2410C' },
+  { id: 'honey-amber', name: 'عسلي كهرماني', primary: '#D97706', secondary: '#F59E0B', announcement: '#B45309', bg: '#FFFBEB', footer: '#FEF3C7', border: '#FDE68A', softSurface: '#FFFBEB', darkLink: '#92400E', badge: '#D97706' },
+  { id: 'champagne-gold', name: 'شامبين ذهبي هادئ', primary: '#A16207', secondary: '#CA8A04', announcement: '#854D0E', bg: '#FEFCE8', footer: '#FEF9C3', border: '#FEF08A', softSurface: '#FEFCE8', darkLink: '#713F12', badge: '#CA8A04' },
+  { id: 'bronze-luxury', name: 'برونزي فخم', primary: '#92400E', secondary: '#B45309', announcement: '#78350F', bg: '#FAF5EE', footer: '#F3E5D0', border: '#E5CFAF', softSurface: '#FAF5EE', darkLink: '#78350F', badge: '#B45309' },
+  { id: 'cream-ivory', name: 'كريمي عاجي ناعم', primary: '#A8896C', secondary: '#C6AA8E', announcement: '#8C6D52', bg: '#FCFBF7', footer: '#F4EFE6', border: '#E8DFD1', softSurface: '#FCFBF7', darkLink: '#6E533B', badge: '#A8896C' },
+  { id: 'caramel-latte', name: 'كراميل لاتيه', primary: '#8D5B4C', secondary: '#B07D6D', announcement: '#6F4538', bg: '#FAF4F2', footer: '#F2E5E1', border: '#E2CBC4', softSurface: '#FAF4F2', darkLink: '#5A362B', badge: '#8D5B4C' },
+  { id: 'mocha-espresso', name: 'موكا إسبرسو', primary: '#5C4033', secondary: '#7D5A4A', announcement: '#3E2723', bg: '#F7F3F0', footer: '#EAE0D9', border: '#D7C6BA', softSurface: '#F7F3F0', darkLink: '#3E2723', badge: '#6D4C41' },
+  { id: 'forest-pine', name: 'أخضر غابات عميق', primary: '#166534', secondary: '#22C55E', announcement: '#14532D', bg: '#F0FDF4', footer: '#DCFCE7', border: '#BBF7D0', softSurface: '#F0FDF4', darkLink: '#14532D', badge: '#16A34A' },
+  { id: 'mint-fresh', name: 'أخضر نعناعي منعش', primary: '#0D9488', secondary: '#2DD4BF', announcement: '#115E59', bg: '#F0FDFA', footer: '#CCFBF1', border: '#99F6E4', softSurface: '#F0FDFA', darkLink: '#134E4A', badge: '#0D9488' },
+  { id: 'sage-leaf', name: 'أخضر مريمية هادئ', primary: '#4D7C5D', secondary: '#74A584', announcement: '#3A5F47', bg: '#F3F8F4', footer: '#E2EFE5', border: '#C7DFCD', softSurface: '#F3F8F4', darkLink: '#2E4C39', badge: '#4D7C5D' },
+  { id: 'olive-grove', name: 'زيتوني طبيعي', primary: '#4D7C0F', secondary: '#84CC16', announcement: '#3F6212', bg: '#F7FEE7', footer: '#ECFCCB', border: '#D9F99D', softSurface: '#F7FEE7', darkLink: '#365314', badge: '#65A30D' },
+  { id: 'pistachio-soft', name: 'فستقي باستيل ناعم', primary: '#5A8F69', secondary: '#82B991', announcement: '#436E4F', bg: '#F4FAF5', footer: '#E3F3E7', border: '#C8E6CF', softSurface: '#F4FAF5', darkLink: '#33573E', badge: '#5A8F69' },
+  { id: 'jade-royal', name: 'يشمي زمردي', primary: '#047857', secondary: '#34D399', announcement: '#065F46', bg: '#ECFDF5', footer: '#D1FAE5', border: '#A7F3D0', softSurface: '#ECFDF5', darkLink: '#064E3B', badge: '#059669' },
+  { id: 'teal-ocean', name: 'تيل محيطي', primary: '#0F766E', secondary: '#14B8A6', announcement: '#134E4A', bg: '#F0FDFA', footer: '#CCFBF1', border: '#99F6E4', softSurface: '#F0FDFA', darkLink: '#115E59', badge: '#0F766E' },
+  { id: 'turquoise-bright', name: 'فيروزي مشرق', primary: '#0891B2', secondary: '#22D3EE', announcement: '#0E7490', bg: '#ECFEFF', footer: '#CFFAFE', border: '#A5F3FC', softSurface: '#ECFEFF', darkLink: '#155E75', badge: '#0891B2' },
+  { id: 'aqua-breeze', name: 'أكوا نسيمي ناعم', primary: '#06B6D4', secondary: '#67E8F9', announcement: '#0891B2', bg: '#ECFEFF', footer: '#CFFAFE', border: '#A5F3FC', softSurface: '#ECFEFF', darkLink: '#0E7490', badge: '#06B6D4' },
+  { id: 'baby-blue', name: 'أزرق بيبي هادئ', primary: '#3B82F6', secondary: '#93C5FD', announcement: '#2563EB', bg: '#EFF6FF', footer: '#DBEAFE', border: '#BFDBFE', softSurface: '#EFF6FF', darkLink: '#1D4ED8', badge: '#3B82F6' },
+  { id: 'cerulean-blue', name: 'أزرق سماوي صافي', primary: '#0369A1', secondary: '#0EA5E9', announcement: '#075985', bg: '#F0F9FF', footer: '#E0F2FE', border: '#BAE6FD', softSurface: '#F0F9FF', darkLink: '#0C4A6E', badge: '#0284C7' },
+  { id: 'cobalt-classic', name: 'كوبالت أزرق كلاسيكي', primary: '#1D4ED8', secondary: '#60A5FA', announcement: '#1E40AF', bg: '#EFF6FF', footer: '#DBEAFE', border: '#BFDBFE', softSurface: '#EFF6FF', darkLink: '#1E3A8A', badge: '#2563EB' },
+  { id: 'sapphire-deep', name: 'ياقوتي أزرق عميق', primary: '#1E40AF', secondary: '#3B82F6', announcement: '#1E3A8A', bg: '#EFF6FF', footer: '#DBEAFE', border: '#BFDBFE', softSurface: '#EFF6FF', darkLink: '#172554', badge: '#1D4ED8' },
+  { id: 'midnight-indigo', name: 'نيلي ليلي فخم', primary: '#312E81', secondary: '#6366F1', announcement: '#1E1B4B', bg: '#EEF2FF', footer: '#E0E7FF', border: '#C7D2FE', softSurface: '#EEF2FF', darkLink: '#312E81', badge: '#4338CA' },
+  { id: 'indigo-vibrant', name: 'نيلي حيوي أنيق', primary: '#4F46E5', secondary: '#818CF8', announcement: '#3730A3', bg: '#EEF2FF', footer: '#E0E7FF', border: '#C7D2FE', softSurface: '#EEF2FF', darkLink: '#312E81', badge: '#4F46E5' },
+  { id: 'periwinkle-soft', name: 'زهرة القمر البنفسجية', primary: '#6366F1', secondary: '#A5B4FC', announcement: '#4F46E5', bg: '#EEF2FF', footer: '#E0E7FF', border: '#C7D2FE', softSurface: '#EEF2FF', darkLink: '#3730A3', badge: '#6366F1' },
+  { id: 'royal-violet', name: 'بنفسجي ملكي ساطع', primary: '#7C3AED', secondary: '#A78BFA', announcement: '#5B21B6', bg: '#F5F3FF', footer: '#EDE9FE', border: '#DDD6FE', softSurface: '#F5F3FF', darkLink: '#4C1D95', badge: '#7C3AED' },
+  { id: 'amethyst-gem', name: 'جمشت بنفسجي ناعم', primary: '#8B5CF6', secondary: '#C4B5FD', announcement: '#6D28D9', bg: '#F5F3FF', footer: '#EDE9FE', border: '#DDD6FE', softSurface: '#F5F3FF', darkLink: '#5B21B6', badge: '#8B5CF6' },
+  { id: 'plum-velvet', name: 'برقوقي مخملي داكن', primary: '#6B21A8', secondary: '#9333EA', announcement: '#581C87', bg: '#FAF5FF', footer: '#F3E8FF', border: '#E9D5FF', softSurface: '#FAF5FF', darkLink: '#3B0764', badge: '#7E22CE' },
+  { id: 'lilac-dream', name: 'ليلك حالم ناعم', primary: '#A855F7', secondary: '#D8B4FE', announcement: '#7E22CE', bg: '#FAF5FF', footer: '#F3E8FF', border: '#E9D5FF', softSurface: '#FAF5FF', darkLink: '#6B21A8', badge: '#9333EA' },
+  { id: 'orchid-bloom', name: 'أوركيد وردي أرجواني', primary: '#C026D3', secondary: '#E879F9', announcement: '#86198F', bg: '#FDF4FF', footer: '#FAE8FF', border: '#F5D0FE', softSurface: '#FDF4FF', darkLink: '#701A75', badge: '#C026D3' },
+  { id: 'magenta-glam', name: 'ماجنتا فاخر', primary: '#A21CAF', secondary: '#D946EF', announcement: '#701A75', bg: '#FDF4FF', footer: '#FAE8FF', border: '#F5D0FE', softSurface: '#FDF4FF', darkLink: '#4A044E', badge: '#A21CAF' },
+  { id: 'fuchsia-pop', name: 'فوشيا عصري جريء', primary: '#DB2777', secondary: '#F472B6', announcement: '#9D174D', bg: '#FDF2F8', footer: '#FCE7F3', border: '#FBCFE8', softSurface: '#FDF2F8', darkLink: '#831843', badge: '#DB2777' },
+  { id: 'blush-petal', name: 'بتلات الورد الباهت', primary: '#EC4899', secondary: '#F9A8D4', announcement: '#BE185D', bg: '#FDF2F8', footer: '#FCE7F3', border: '#FBCFE8', softSurface: '#FDF2F8', darkLink: '#9D174D', badge: '#EC4899' },
+  { id: 'dusty-rose', name: 'وردي ترابي أنيق', primary: '#B56576', secondary: '#D48C9B', announcement: '#8C4655', bg: '#FAF2F4', footer: '#F3E3E6', border: '#E5C9CF', softSurface: '#FAF2F4', darkLink: '#6D3340', badge: '#B56576' },
+  { id: 'mauve-silk', name: 'موف حريري ناعم', primary: '#9D5C63', secondary: '#C1858C', announcement: '#7A4248', bg: '#F9F2F3', footer: '#F1E2E4', border: '#E1C8CB', softSurface: '#F9F2F3', darkLink: '#5E2F34', badge: '#9D5C63' },
+  { id: 'pearl-silver', name: 'فضي لؤلؤي نقي', primary: '#64748B', secondary: '#94A3B8', announcement: '#475569', bg: '#F8FAFC', footer: '#F1F5F9', border: '#CBD5E1', softSurface: '#F8FAFC', darkLink: '#334155', badge: '#64748B' },
+  { id: 'graphite-steel', name: 'رمادي فولاذي احترافي', primary: '#475569', secondary: '#64748B', announcement: '#334155', bg: '#F1F5F9', footer: '#E2E8F0', border: '#CBD5E1', softSurface: '#F8FAFC', darkLink: '#1E293B', badge: '#475569' },
+  { id: 'obsidian-night', name: 'أسود أوبسيديان فخم', primary: '#0F172A', secondary: '#334155', announcement: '#020617', bg: '#F8FAFC', footer: '#E2E8F0', border: '#CBD5E1', softSurface: '#F1F5F9', darkLink: '#0F172A', badge: '#1E293B' }
 ];
+
+export const PRESET_COLOR_THEMES = PRESET_SPECS.map((spec) => ({
+  id: spec.id,
+  name: spec.name,
+  primary: spec.primary,
+  secondary: spec.secondary,
+  colors:
+    spec.id === 'royal-pink'
+      ? { ...DEFAULT_THEME_COLORS }
+      : buildPresetColors(spec)
+}));
 
 export const THEME_COLOR_SECTIONS = [
   {
