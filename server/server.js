@@ -1500,14 +1500,26 @@ app.post('/api/auth/login', (req, res) => {
 
 app.post('/api/auth/register', (req, res) => {
   try {
-    const { name, phone, email, city, address, deliveryNotes, password, otpCode } = req.body;
+    const { name, phone, email, country, city, district, address, deliveryNotes, password, otpCode } = req.body;
     const cleanName = cleanText(name, 80);
     const cleanPhone = cleanText(phone, 20);
     const cleanEmail = cleanText(email, 100).toLowerCase();
+    const cleanCountry = cleanText(country, 50) || 'السعودية';
+    const cleanCity = cleanText(city, 50);
+    const cleanDistrict = cleanText(district, 80);
+    const cleanAddress = cleanText(address, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
     const cleanPass = String(password || '').trim();
 
     if (!cleanName || !cleanPhone || !cleanPass) {
       return res.status(400).json({ success: false, message: 'يرجى إكمال الحقول الإلزامية (الاسم، الجوال، كلمة المرور)' });
+    }
+    const hasValidShortAddr = /^[A-Z]{4}[0-9]{4}$/.test(cleanAddress);
+    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
+    if (cleanAddress && !hasValidShortAddr) {
+      return res.status(400).json({ success: false, message: 'يرجى إكمال العنوان الوطني المختصر من 8 خانات (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282)' });
+    }
+    if (!hasValidShortAddr && !hasManualLoc) {
+      return res.status(400).json({ success: false, message: 'يرجى تحديد (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282)' });
     }
     if (normalizePhoneDigits(cleanPhone).length < 8) {
       return res.status(400).json({ success: false, message: 'يرجى إدخال رقم جوال صحيح' });
@@ -1539,8 +1551,10 @@ app.post('/api/auth/register', (req, res) => {
       name: cleanName,
       phone: cleanPhone,
       email: cleanEmail,
-      city: cleanText(city, 50) || 'الرياض',
-      address: cleanText(address, 250),
+      country: cleanCountry,
+      city: cleanCity || 'الرياض',
+      district: cleanDistrict,
+      address: cleanAddress,
       deliveryNotes: cleanText(deliveryNotes, 200),
       password: cleanPass,
       emailVerified: Boolean(authCfg.emailOtpEnabled && cleanEmail),
@@ -1573,12 +1587,26 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 
 app.put('/api/auth/profile', requireAuth, (req, res) => {
   try {
+    const rawAddr = req.body.address !== undefined ? req.body.address : req.user.address;
+    const cleanAddress = cleanText(rawAddr, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const cleanCity = cleanText(req.body.city !== undefined ? req.body.city : req.user.city, 50);
+    const cleanDistrict = cleanText(req.body.district !== undefined ? req.body.district : req.user.district, 80);
+    const hasValidShortAddr = /^[A-Z]{4}[0-9]{4}$/.test(cleanAddress);
+    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
+    if (cleanAddress && !hasValidShortAddr) {
+      return res.status(400).json({ success: false, message: 'يرجى إكمال العنوان الوطني المختصر من 8 خانات (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282)' });
+    }
+    if (!hasValidShortAddr && !hasManualLoc) {
+      return res.status(400).json({ success: false, message: 'يرجى تحديد (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282)' });
+    }
     const allowedProfile = {
       name: cleanText(req.body.name || req.user.name, 80),
       phone: cleanText(req.body.phone || req.user.phone, 20),
       email: cleanText(req.body.email !== undefined ? req.body.email : req.user.email, 100).toLowerCase(),
-      city: cleanText(req.body.city || req.user.city, 50) || 'الرياض',
-      address: cleanText(req.body.address !== undefined ? req.body.address : req.user.address, 250),
+      country: cleanText(req.body.country !== undefined ? req.body.country : req.user.country, 50) || 'السعودية',
+      city: cleanCity || 'الرياض',
+      district: cleanDistrict,
+      address: cleanAddress,
       deliveryNotes: cleanText(req.body.deliveryNotes !== undefined ? req.body.deliveryNotes : req.user.deliveryNotes, 200)
     };
     const updated = updateUser(req.user.id, allowedProfile);

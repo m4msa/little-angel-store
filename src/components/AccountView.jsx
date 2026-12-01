@@ -12,6 +12,7 @@ import {
   validatePhone, 
   safeOpenExternal 
 } from '../utils/security';
+import { ARAB_COUNTRIES_GOVERNORATES, getGovernoratesForCountry } from '../data/arabCountries';
 
 const SAUDI_CITIES = [
   'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 
@@ -21,6 +22,24 @@ const SAUDI_CITIES = [
 ];
 
 const REGISTER_DRAFT_KEY = 'angel_register_draft_v1';
+
+const formatShortNationalAddress = (raw) => {
+  const normalized = String(raw || '')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .toUpperCase();
+  let letters = '';
+  let digits = '';
+  for (const ch of normalized) {
+    if (letters.length < 4) {
+      if (/[A-Z]/.test(ch)) letters += ch;
+    } else if (digits.length < 4) {
+      if (/[0-9]/.test(ch)) digits += ch;
+    }
+  }
+  return letters + digits;
+};
+
+const isValidShortNationalAddress = (val) => /^[A-Z]{4}[0-9]{4}$/.test(String(val || '').trim());
 
 const COMMON_EMAIL_DOMAIN_TYPOS = {
   'gmai.csom': 'gmail.com',
@@ -96,11 +115,21 @@ export default function AccountView({
   // Register form state (persisted in sessionStorage so switching to email app never loses progress)
   const [registerData, setRegisterData] = useState(() => {
     const draft = loadRegisterDraft();
-    return draft?.registerData || {
+    if (draft?.registerData) {
+      return {
+        country: draft.registerData.country || 'السعودية',
+        district: draft.registerData.district || '',
+        ...draft.registerData,
+        address: formatShortNationalAddress(draft.registerData.address)
+      };
+    }
+    return {
       name: '',
       phone: '',
       email: '',
+      country: 'السعودية',
       city: 'الرياض',
+      district: '',
       address: '',
       deliveryNotes: '',
       password: '',
@@ -210,7 +239,9 @@ export default function AccountView({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
     email: currentUser?.email || '',
+    country: currentUser?.country || 'السعودية',
     city: currentUser?.city || 'الرياض',
+    district: currentUser?.district || '',
     address: currentUser?.address || '',
     deliveryNotes: currentUser?.deliveryNotes || ''
   }));
@@ -232,7 +263,9 @@ export default function AccountView({
         name: currentUser.name || '',
         phone: currentUser.phone || '',
         email: currentUser.email || '',
+        country: currentUser.country || 'السعودية',
         city: currentUser.city || 'الرياض',
+        district: currentUser.district || '',
         address: currentUser.address || '',
         deliveryNotes: currentUser.deliveryNotes || ''
       });
@@ -275,14 +308,29 @@ export default function AccountView({
     const cleanName = sanitizeString(registerData.name, 80);
     const cleanPhone = sanitizeString(registerData.phone, 20);
     const cleanEmail = sanitizeString(registerData.email, 100);
+    const cleanCountry = sanitizeString(registerData.country, 50) || 'السعودية';
     const cleanCity = sanitizeString(registerData.city, 50);
-    const cleanAddress = sanitizeString(registerData.address, 250);
+    const cleanDistrict = sanitizeString(registerData.district, 80);
+    const cleanAddress = formatShortNationalAddress(registerData.address);
     const cleanNotes = sanitizeString(registerData.deliveryNotes, 200);
     const cleanPass = sanitizeString(registerData.password, 64);
     const cleanConfirm = sanitizeString(registerData.confirmPassword, 64);
 
-    if (!cleanName || !cleanPhone || !cleanAddress) {
-      setRegisterError('يرجى ملء جميع الحقول المطلوبة (الاسم، الجوال، العنوان)');
+    const hasValidShortAddr = isValidShortNationalAddress(cleanAddress);
+    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
+
+    if (!cleanName || !cleanPhone) {
+      setRegisterError('يرجى ملء الاسم ورقم الجوال المطلوبين');
+      return;
+    }
+
+    if (cleanAddress && !hasValidShortAddr) {
+      setRegisterError('يرجى إكمال العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282) أو مسحه والاكتفاء بالمحافظة والحي');
+      return;
+    }
+
+    if (!hasValidShortAddr && !hasManualLoc) {
+      setRegisterError('يرجى تحديد (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282)');
       return;
     }
 
@@ -325,7 +373,9 @@ export default function AccountView({
         name: cleanName,
         phone: cleanPhone,
         email: cleanEmail,
-        city: cleanCity || 'الرياض',
+        country: cleanCountry,
+        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'الرياض',
+        district: cleanDistrict,
         address: cleanAddress,
         deliveryNotes: cleanNotes,
         password: cleanPass,
@@ -384,12 +434,27 @@ export default function AccountView({
     const cleanName = sanitizeString(profileForm.name, 80);
     const cleanPhone = sanitizeString(profileForm.phone, 20);
     const cleanEmail = sanitizeString(profileForm.email, 100);
+    const cleanCountry = sanitizeString(profileForm.country, 50) || 'السعودية';
     const cleanCity = sanitizeString(profileForm.city, 50);
-    const cleanAddress = sanitizeString(profileForm.address, 250);
+    const cleanDistrict = sanitizeString(profileForm.district, 80);
+    const cleanAddress = formatShortNationalAddress(profileForm.address);
     const cleanNotes = sanitizeString(profileForm.deliveryNotes, 200);
 
-    if (!cleanName || !cleanPhone || !cleanAddress) {
-      setProfileErrorMsg('يرجى ملء الاسم ورقم الهاتف والعنوان التفصيلي بشكل صحيح.');
+    const hasValidShortAddr = isValidShortNationalAddress(cleanAddress);
+    const hasManualLoc = Boolean(cleanCity && cleanDistrict);
+
+    if (!cleanName || !cleanPhone) {
+      setProfileErrorMsg('يرجى ملء الاسم ورقم الهاتف بشكل صحيح.');
+      return;
+    }
+
+    if (cleanAddress && !hasValidShortAddr) {
+      setProfileErrorMsg('يرجى إكمال العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام مثل: EDGA4282) أو مسحه والاكتفاء بالمحافظة والحي.');
+      return;
+    }
+
+    if (!hasValidShortAddr && !hasManualLoc) {
+      setProfileErrorMsg('يرجى إدخال (المحافظة والحي) معاً، أو إدخال العنوان الوطني المختصر (مثال: EDGA4282).');
       return;
     }
 
@@ -408,7 +473,9 @@ export default function AccountView({
         name: cleanName,
         phone: cleanPhone,
         email: cleanEmail,
-        city: cleanCity || 'الرياض',
+        country: cleanCountry,
+        city: cleanCity || getGovernoratesForCountry(cleanCountry)[0] || 'الرياض',
+        district: cleanDistrict,
         address: cleanAddress,
         deliveryNotes: cleanNotes
       };
@@ -680,73 +747,54 @@ export default function AccountView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Email */}
-                <div className="space-y-1.5">
-                  <label htmlFor="reg-email" className="block text-xs font-bold text-slate-700">
-                    {authProviders?.emailOtpEnabled ? 'البريد الإلكتروني (للتأكيد برمز التحقق) *' : 'البريد الإلكتروني (اختياري)'}
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      id="reg-email"
-                      type="email"
-                      required={Boolean(authProviders?.emailOtpEnabled)}
-                      maxLength={100}
-                      placeholder="name@example.com"
-                      value={registerData.email}
-                      onChange={(e) => {
-                        const nextEmail = e.target.value;
-                        setRegisterData({ ...registerData, email: nextEmail, otpCode: '' });
-                        if (otpStatusMsg) setOtpStatusMsg('');
-                        if (registerError) setRegisterError('');
-                        if (otpSentEmail && nextEmail.trim().toLowerCase() !== otpSentEmail) {
-                          setOtpSentEmail('');
-                          setOtpCooldownUntil(0);
-                          setOtpCooldown(0);
-                        } else if (!otpSentEmail && otpCooldownUntil > 0) {
-                          setOtpCooldownUntil(0);
-                          setOtpCooldown(0);
-                        }
-                      }}
-                      className="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
-                      dir="ltr"
-                    />
-                    {authProviders?.emailOtpEnabled && (
-                      <button
-                        type="button"
-                        onClick={handleRequestEmailOtp}
-                        disabled={otpSending || otpCooldown > 0}
-                        className="shrink-0 bg-[#DF7E93] text-white text-[11px] font-bold px-3 rounded-2xl transition-all disabled:opacity-50"
-                      >
-                        {otpSending
-                          ? 'إرسال...'
-                          : otpCooldown > 0
-                            ? (otpCooldown >= 60
-                                ? `${Math.floor(otpCooldown / 60)}:${String(otpCooldown % 60).padStart(2, '0')}`
-                                : `${otpCooldown}ث`)
-                            : otpSentEmail
-                              ? 'إعادة إرسال'
-                              : 'إرسال الرمز'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* City */}
-                <div className="space-y-1.5">
-                  <label htmlFor="reg-city" className="block text-xs font-bold text-slate-700">
-                    المدينة *
-                  </label>
-                  <select
-                    id="reg-city"
-                    value={registerData.city}
-                    onChange={(e) => setRegisterData({ ...registerData, city: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
-                  >
-                    {SAUDI_CITIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
+              {/* Email */}
+              <div className="space-y-1.5">
+                <label htmlFor="reg-email" className="block text-xs font-bold text-slate-700">
+                  {authProviders?.emailOtpEnabled ? 'البريد الإلكتروني (للتأكيد برمز التحقق) *' : 'البريد الإلكتروني (اختياري)'}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="reg-email"
+                    type="email"
+                    required={Boolean(authProviders?.emailOtpEnabled)}
+                    maxLength={100}
+                    placeholder="name@example.com"
+                    value={registerData.email}
+                    onChange={(e) => {
+                      const nextEmail = e.target.value;
+                      setRegisterData({ ...registerData, email: nextEmail, otpCode: '' });
+                      if (otpStatusMsg) setOtpStatusMsg('');
+                      if (registerError) setRegisterError('');
+                      if (otpSentEmail && nextEmail.trim().toLowerCase() !== otpSentEmail) {
+                        setOtpSentEmail('');
+                        setOtpCooldownUntil(0);
+                        setOtpCooldown(0);
+                      } else if (!otpSentEmail && otpCooldownUntil > 0) {
+                        setOtpCooldownUntil(0);
+                        setOtpCooldown(0);
+                      }
+                    }}
+                    className="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+                    dir="ltr"
+                  />
+                  {authProviders?.emailOtpEnabled && (
+                    <button
+                      type="button"
+                      onClick={handleRequestEmailOtp}
+                      disabled={otpSending || otpCooldown > 0}
+                      className="shrink-0 bg-[#DF7E93] text-white text-[11px] font-bold px-3.5 rounded-2xl transition-all disabled:opacity-50"
+                    >
+                      {otpSending
+                        ? 'إرسال...'
+                        : otpCooldown > 0
+                          ? (otpCooldown >= 60
+                              ? `${Math.floor(otpCooldown / 60)}:${String(otpCooldown % 60).padStart(2, '0')}`
+                              : `${otpCooldown}ث`)
+                          : otpSentEmail
+                            ? 'إعادة إرسال'
+                            : 'إرسال الرمز'}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -791,23 +839,122 @@ export default function AccountView({
                 </div>
               )}
 
-              {/* Detailed Delivery Address */}
-              <div className="space-y-1.5">
-                <label htmlFor="reg-address" className="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-rose-500" />
-                  <span>عنوان وموقع التوصيل التفصيلي (يحفظ لتسريع طلباتك دائماً) *</span>
-                </label>
-                <textarea
-                  id="reg-address"
-                  rows={2}
-                  required
-                  maxLength={250}
-                  placeholder="مثال: حي الياسمين، شارع أنس بن مالك، بجانب حديقة الياسمين، فيلا رقم 14"
-                  value={registerData.address}
-                  onChange={(e) => setRegisterData({ ...registerData, address: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl p-3 text-xs font-medium outline-none resize-none"
-                />
-              </div>
+              {/* Location & Short National Address (OR rule, 100% theme-aware) */}
+              {(() => {
+                const hasValidShortAddr = isValidShortNationalAddress(registerData.address);
+                const hasManualLoc = Boolean(registerData.city && registerData.district.trim());
+                const govList = getGovernoratesForCountry(registerData.country);
+
+                return (
+                  <div className="bg-pink-50/40 border border-pink-200/80 rounded-2xl p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                        <MapPin className="w-4 h-4 text-[#DF7E93]" />
+                        <span>عنوان التوصيل (المحافظة والحي، أو العنوان الوطني المختصر)</span>
+                      </h4>
+                      {(hasValidShortAddr || hasManualLoc) && (
+                        <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                          مكتمل ✓
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {/* Country */}
+                      <div className="space-y-1.5">
+                        <label htmlFor="reg-country" className="block text-[11px] font-bold text-slate-700">
+                          الدولة
+                        </label>
+                        <select
+                          id="reg-country"
+                          value={registerData.country}
+                          onChange={(e) => {
+                            const nextCountry = e.target.value;
+                            const nextGovs = getGovernoratesForCountry(nextCountry);
+                            setRegisterData({
+                              ...registerData,
+                              country: nextCountry,
+                              city: nextGovs[0] || ''
+                            });
+                          }}
+                          className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                        >
+                          {ARAB_COUNTRIES_GOVERNORATES.map((c) => (
+                            <option key={c.code} value={c.name}>{c.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Governorate / City */}
+                      <div className="space-y-1.5">
+                        <label htmlFor="reg-city" className="block text-[11px] font-bold text-slate-700">
+                          المحافظة / المدينة {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                        </label>
+                        <select
+                          id="reg-city"
+                          required={!hasValidShortAddr}
+                          value={registerData.city}
+                          onChange={(e) => setRegisterData({ ...registerData, city: e.target.value })}
+                          className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                        >
+                          {govList.map((g) => (
+                            <option key={g} value={g}>{g}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* District */}
+                      <div className="space-y-1.5">
+                        <label htmlFor="reg-district" className="block text-[11px] font-bold text-slate-700">
+                          الحي {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                        </label>
+                        <input
+                          id="reg-district"
+                          type="text"
+                          required={!hasValidShortAddr}
+                          maxLength={80}
+                          placeholder="مثال: حي الياسمين"
+                          value={registerData.district}
+                          onChange={(e) => setRegisterData({ ...registerData, district: e.target.value })}
+                          className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="relative flex items-center justify-center py-0.5">
+                      <div className="border-t border-pink-200/80 w-full" />
+                      <span className="bg-pink-50 px-3 text-[11px] font-black text-[#DF7E93] shrink-0 rounded-full">
+                        أو العنوان الوطني المختصر
+                      </span>
+                      <div className="border-t border-pink-200/80 w-full" />
+                    </div>
+
+                    {/* Short National Address (SPL: 4 Uppercase English Letters + 4 Digits) */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="reg-address" className="text-[11px] font-bold text-slate-700">
+                          العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام) {hasManualLoc ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                        </label>
+                        <span className="text-[11px] font-mono font-bold text-slate-500" dir="ltr">
+                          {registerData.address.length}/8
+                        </span>
+                      </div>
+                      <input
+                        id="reg-address"
+                        type="text"
+                        required={!hasManualLoc}
+                        minLength={hasManualLoc && !registerData.address ? undefined : 8}
+                        maxLength={8}
+                        dir="ltr"
+                        placeholder="EDGA4282"
+                        value={registerData.address}
+                        onChange={(e) => setRegisterData({ ...registerData, address: formatShortNationalAddress(e.target.value) })}
+                        className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-4 text-center text-sm font-black tracking-[0.25em] uppercase font-mono outline-none"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Passwords */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1161,50 +1308,128 @@ export default function AccountView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="prof-email" className="block text-xs font-bold text-slate-700">البريد الإلكتروني</label>
-              <input
-                id="prof-email"
-                type="email"
-                maxLength={100}
-                value={profileForm.email}
-                onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
-                dir="ltr"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="prof-city" className="block text-xs font-bold text-slate-700">المدينة *</label>
-              <select
-                id="prof-city"
-                value={profileForm.city}
-                onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none"
-              >
-                {SAUDI_CITIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           <div className="space-y-1.5">
-            <label htmlFor="prof-address" className="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-rose-500" />
-              <span>العنوان الوطني وموقع التوصيل التفصيلي (الحي، الشارع، رقم المنزل) *</span>
-            </label>
-            <textarea
-              id="prof-address"
-              rows={3}
-              required
-              maxLength={250}
-              value={profileForm.address}
-              onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl p-3 text-xs font-medium outline-none resize-none"
+            <label htmlFor="prof-email" className="block text-xs font-bold text-slate-700">البريد الإلكتروني</label>
+            <input
+              id="prof-email"
+              type="email"
+              maxLength={100}
+              value={profileForm.email}
+              onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+              className="w-full bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
+              dir="ltr"
             />
           </div>
+
+          {(() => {
+            const hasValidShortAddr = isValidShortNationalAddress(profileForm.address);
+            const hasManualLoc = Boolean(profileForm.city && profileForm.district.trim());
+            const govList = getGovernoratesForCountry(profileForm.country);
+
+            return (
+              <div className="bg-pink-50/40 border border-pink-200/80 rounded-2xl p-4 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-[#DF7E93]" />
+                    <span>عنوان التوصيل (المحافظة والحي، أو العنوان الوطني المختصر)</span>
+                  </h4>
+                  {(hasValidShortAddr || hasManualLoc) && (
+                    <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                      مكتمل ✓
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="prof-country" className="block text-[11px] font-bold text-slate-700">الدولة</label>
+                    <select
+                      id="prof-country"
+                      value={profileForm.country}
+                      onChange={(e) => {
+                        const nextCountry = e.target.value;
+                        const nextGovs = getGovernoratesForCountry(nextCountry);
+                        setProfileForm({
+                          ...profileForm,
+                          country: nextCountry,
+                          city: nextGovs[0] || ''
+                        });
+                      }}
+                      className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                    >
+                      {ARAB_COUNTRIES_GOVERNORATES.map((c) => (
+                        <option key={c.code} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="prof-city" className="block text-[11px] font-bold text-slate-700">
+                      المحافظة / المدينة {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                    </label>
+                    <select
+                      id="prof-city"
+                      required={!hasValidShortAddr}
+                      value={profileForm.city}
+                      onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                      className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                    >
+                      {govList.map((g) => (
+                        <option key={g} value={g}>{g}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="prof-district" className="block text-[11px] font-bold text-slate-700">
+                      الحي {hasValidShortAddr ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                    </label>
+                    <input
+                      id="prof-district"
+                      type="text"
+                      required={!hasValidShortAddr}
+                      maxLength={80}
+                      placeholder="مثال: حي الياسمين"
+                      value={profileForm.district}
+                      onChange={(e) => setProfileForm({ ...profileForm, district: e.target.value })}
+                      className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-3 text-xs font-bold outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="relative flex items-center justify-center py-0.5">
+                  <div className="border-t border-pink-200/80 w-full" />
+                  <span className="bg-pink-50 px-3 text-[11px] font-black text-[#DF7E93] shrink-0 rounded-full">
+                    أو العنوان الوطني المختصر
+                  </span>
+                  <div className="border-t border-pink-200/80 w-full" />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="prof-address" className="text-[11px] font-bold text-slate-700">
+                      العنوان الوطني المختصر (4 حروف إنجليزية كابيتال + 4 أرقام) {hasManualLoc ? <span className="text-slate-400">(اختياري)</span> : '*'}
+                    </label>
+                    <span className="text-[11px] font-mono font-bold text-slate-500" dir="ltr">
+                      {formatShortNationalAddress(profileForm.address).length}/8
+                    </span>
+                  </div>
+                  <input
+                    id="prof-address"
+                    type="text"
+                    required={!hasManualLoc}
+                    minLength={hasManualLoc && !profileForm.address ? undefined : 8}
+                    maxLength={8}
+                    dir="ltr"
+                    placeholder="EDGA4282"
+                    value={formatShortNationalAddress(profileForm.address)}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: formatShortNationalAddress(e.target.value) })}
+                    className="w-full bg-white border border-slate-200 focus:border-[#DF7E93] rounded-xl py-2.5 px-4 text-center text-sm font-black tracking-[0.25em] uppercase font-mono outline-none"
+                  />
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="space-y-1.5">
             <label htmlFor="prof-notes" className="block text-xs font-bold text-slate-700">
