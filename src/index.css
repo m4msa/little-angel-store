@@ -389,7 +389,7 @@
   color: var(--s-subtext) !important;
 }
 
-:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-\[\#DF7E93\], .text-\[\#8F2338\], .text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-pink-600, .text-pink-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-mobilenav *) {
+:is(.storefront-themed, .auth-themed, .admin-themed) :is(.text-\[\#DF7E93\], .text-\[\#8F2338\], .text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-pink-600, .text-pink-700):not(.theme-exempt):not(.theme-exempt *):not(.storefront-mobilenav *):not(.badge-discount):not(.badge-discount-inline) {
   color: var(--s-accent) !important;
 }
 
@@ -602,7 +602,9 @@
 }
 
 /* Section 6: Discounts, Old Prices, Free Shipping Progress & Coupons */
-.storefront-themed :is(.badge-discount, .badge-discount-inline) {
+.storefront-themed :is(.badge-discount, .badge-discount-inline),
+.storefront-themed .storefront-product-card :is(.badge-discount, .badge-discount-inline),
+.storefront-themed .storefront-product-inner :is(.badge-discount, .badge-discount-inline) {
   background-color: var(--disc-badge-bg) !important;
   color: var(--disc-badge-text) !important;
 }

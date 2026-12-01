@@ -133,7 +133,7 @@ function ProductCard({
           </div>
 
           {discountPercent > 0 ? (
-            <p className="badge-discount-inline inline-block px-2 py-0.5 rounded-full text-[10px] font-black text-[#DF7E93]">
+            <p className="badge-discount-inline inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black text-white shadow-2xs">
               خصم {discountPercent}%
             </p>
           ) : (
