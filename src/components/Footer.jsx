@@ -16,7 +16,6 @@ export default function Footer({ storeSettings }) {
   const commercialRegister = String(storeSettings?.commercialRegister || '').trim();
   const showImportantLinks = Boolean(storeSettings?.showFooterImportantLinks);
   const showPaymentMethods = Boolean(storeSettings?.showFooterPaymentMethods);
-  const copyrightText = '© 2026 جميع الحقوق محفوظة لصالح شركة A.M.A.';
 
   const socialItems = [
     whatsappNum && {
@@ -198,9 +197,16 @@ export default function Footer({ storeSettings }) {
           )}
         </div>
 
-        <div className="border-t border-pink-200/80 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-wide">{copyrightText}</p>
-          <span className="text-xs text-slate-600 font-semibold">صنع بكل إتقان وعناية لملاككِ الصغير</span>
+        <div className="border-t border-pink-200/80 pt-5 flex flex-col items-center text-center gap-1.5">
+          <p className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-wide">
+            جميع الحقوق محفوظة لصالح شركة A.M.A البرمجية 2026
+          </p>
+          <p className="text-xs sm:text-sm font-bold text-slate-800 font-mono" dir="ltr">
+            +967 775302137
+          </p>
+          <p className="text-xs sm:text-sm font-bold text-slate-800 font-mono" dir="ltr">
+            msaawadi2016@gmail.com
+          </p>
         </div>
       </div>
     </footer>
