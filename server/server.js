@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import crypto from 'crypto';
+import dns from 'dns';
 import fs from 'fs';
 import path from 'path';
 import nodemailer from 'nodemailer';
@@ -1149,6 +1150,62 @@ app.post('/api/admin/auth-config/test-email', requireAuth, async (req, res) => {
   }
 });
 
+const COMMON_EMAIL_DOMAIN_TYPOS = {
+  'gmai.csom': 'gmail.com',
+  'gmai.com': 'gmail.com',
+  'gmial.com': 'gmail.com',
+  'gmal.com': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gmail.co': 'gmail.com',
+  'gmail.cm': 'gmail.com',
+  'gmail.om': 'gmail.com',
+  'hotmial.com': 'hotmail.com',
+  'hotmal.com': 'hotmail.com',
+  'hotmail.con': 'hotmail.com',
+  'outlok.com': 'outlook.com',
+  'outlook.con': 'outlook.com',
+  'yaho.com': 'yahoo.com',
+  'yahoo.con': 'yahoo.com',
+  'icloud.con': 'icloud.com'
+};
+
+async function verifyEmailDomainMx(email) {
+  const domain = String(email || '').split('@')[1]?.toLowerCase().trim();
+  if (!domain || !domain.includes('.')) return { valid: false };
+
+  if (COMMON_EMAIL_DOMAIN_TYPOS[domain]) {
+    return { valid: false, suggestion: COMMON_EMAIL_DOMAIN_TYPOS[domain] };
+  }
+
+  const withTimeout = (promise, ms = 3500) =>
+    Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('DNS_TIMEOUT'), { code: 'ETIMEOUT' })), ms))
+    ]);
+
+  try {
+    const mxRecords = await withTimeout(dns.promises.resolveMx(domain));
+    if (Array.isArray(mxRecords) && mxRecords.length > 0) {
+      return { valid: true };
+    }
+    return { valid: false };
+  } catch (err) {
+    if (err?.code === 'ENOTFOUND' || err?.code === 'ENODATA' || err?.code === 'ENOTIMP') {
+      try {
+        const aRecords = await withTimeout(dns.promises.resolve4(domain));
+        if (Array.isArray(aRecords) && aRecords.length > 0) return { valid: true };
+      } catch (aErr) {
+        if (aErr?.code === 'ENOTFOUND' || aErr?.code === 'ENODATA') {
+          return { valid: false };
+        }
+      }
+      return { valid: false };
+    }
+    // Fail open on transient DNS timeouts so legitimate users aren't blocked
+    return { valid: true };
+  }
+}
+
 app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
   try {
     const cfg = getRuntimeAuthConfig();
@@ -1162,6 +1219,16 @@ app.post('/api/auth/send-otp', otpLimiter, async (req, res) => {
     const cleanEmail = cleanText(req.body?.email, 100).toLowerCase();
     if (!cleanEmail || !isStrictEmail(cleanEmail)) {
       return res.status(400).json({ success: false, message: 'يرجى إدخال بريد إلكتروني صحيح أولاً' });
+    }
+
+    const domainCheck = await verifyEmailDomainMx(cleanEmail);
+    if (!domainCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: domainCheck.suggestion
+          ? `البريد الإلكتروني غير صحيح (هل تقصد @${domainCheck.suggestion}؟)، يرجى تصحيحه والمحاولة مجدداً`
+          : 'عنوان البريد الإلكتروني غير صحيح أو غير موجود، يرجى التأكد من كتابته وتصحيحه'
+      });
     }
 
     const existing = findUserByIdentifier(cleanEmail);

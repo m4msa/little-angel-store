@@ -22,6 +22,25 @@ const SAUDI_CITIES = [
 
 const REGISTER_DRAFT_KEY = 'angel_register_draft_v1';
 
+const COMMON_EMAIL_DOMAIN_TYPOS = {
+  'gmai.csom': 'gmail.com',
+  'gmai.com': 'gmail.com',
+  'gmial.com': 'gmail.com',
+  'gmal.com': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gmail.co': 'gmail.com',
+  'gmail.cm': 'gmail.com',
+  'gmail.om': 'gmail.com',
+  'hotmial.com': 'hotmail.com',
+  'hotmal.com': 'hotmail.com',
+  'hotmail.con': 'hotmail.com',
+  'outlok.com': 'outlook.com',
+  'outlook.con': 'outlook.com',
+  'yaho.com': 'yahoo.com',
+  'yahoo.con': 'yahoo.com',
+  'icloud.con': 'icloud.com'
+};
+
 const loadRegisterDraft = () => {
   try {
     const raw = sessionStorage.getItem(REGISTER_DRAFT_KEY);
@@ -332,6 +351,11 @@ export default function AccountView({
     const cleanEmail = sanitizeString(registerData.email, 100).toLowerCase();
     if (!cleanEmail || !validateEmail(cleanEmail)) {
       setRegisterError('يرجى إدخال بريد إلكتروني صحيح أولاً لإرسال رمز التحقق');
+      return;
+    }
+    const emailDomain = cleanEmail.split('@')[1] || '';
+    if (COMMON_EMAIL_DOMAIN_TYPOS[emailDomain]) {
+      setRegisterError(`البريد الإلكتروني غير صحيح (هل تقصد @${COMMON_EMAIL_DOMAIN_TYPOS[emailDomain]}؟)، يرجى تصحيحه والمحاولة مجدداً`);
       return;
     }
     if (typeof onSendEmailOtp !== 'function') return;
@@ -744,6 +768,12 @@ export default function AccountView({
                     <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>{otpStatusMsg}</span>
+                    </p>
+                  )}
+                  {registerError && (
+                    <p className="text-[11px] font-bold text-rose-700 flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-xl px-2.5 py-2">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                      <span>{registerError}</span>
                     </p>
                   )}
                 </div>
