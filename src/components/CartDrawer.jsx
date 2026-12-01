@@ -123,7 +123,7 @@ export default function CartDrawer({
   };
 
   const handleProceed = () => {
-    if (typeof onClose === 'function') onClose();
+    if (typeof onClose === 'function') onClose(true);
     if (typeof onProceedCheckout === 'function') {
       onProceedCheckout();
     }

@@ -826,9 +826,9 @@ export default function App() {
     window.history.pushState({ modal: 'cart-drawer' }, '', '#cart');
   };
 
-  const handleCloseCartDrawer = () => {
+  const handleCloseCartDrawer = (skipHistoryBack = false) => {
     setIsCartOpen(false);
-    if (window.history.state && window.history.state.modal === 'cart-drawer') {
+    if (skipHistoryBack !== true && window.history.state && window.history.state.modal === 'cart-drawer') {
       window.history.back();
     }
   };
@@ -841,8 +841,8 @@ export default function App() {
     if (!currentUser) {
       setPendingCheckout(true);
       sessionStorage.setItem('angel_pending_checkout', 'true');
-      showToast('يرجى تسجيل الدخول أو إنشاء حسابك أولاً لحفظ موقع التوصيل وإتمام طلبك');
-      navigateTo('account');
+      showToast('يرجى إنشاء حساب أو تسجيل الدخول لحفظ موقع التوصيل وإتمام طلبك');
+      openAccountView();
       return;
     }
     setIsCheckoutOpen(true);
@@ -854,8 +854,8 @@ export default function App() {
     if (!currentUser) {
       setPendingCheckout(true);
       sessionStorage.setItem('angel_pending_checkout', 'true');
-      showToast('يرجى تسجيل الدخول أو إنشاء حسابك أولاً لحفظ موقع التوصيل وإتمام طلبك');
-      navigateTo('account');
+      showToast('يرجى إنشاء حساب أو تسجيل الدخول لحفظ موقع التوصيل وإتمام طلبك');
+      openAccountView();
       return;
     }
     setIsCheckoutOpen(true);
@@ -1373,9 +1373,15 @@ export default function App() {
 
   const openAccountView = () => {
     triggerSplash(380);
+    const fromCartDrawer = window.history.state?.modal === 'cart-drawer';
+    setIsCartOpen(false);
     setSelectedProduct(null);
     setCurrentTab('account');
-    window.history.pushState({ tab: 'account' }, '', '#account');
+    if (fromCartDrawer) {
+      window.history.replaceState({ tab: 'account' }, '', '#account');
+    } else {
+      window.history.pushState({ tab: 'account' }, '', '#account');
+    }
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 

@@ -41,7 +41,13 @@ export default function AccountView({
   isPendingCheckout = false
 }) {
   // If not logged in: 'login' | 'register'
-  const [authMode, setAuthMode] = useState('login');
+  const [authMode, setAuthMode] = useState(isPendingCheckout ? 'register' : 'login');
+
+  useEffect(() => {
+    if (isPendingCheckout && !currentUser) {
+      setAuthMode('register');
+    }
+  }, [isPendingCheckout, currentUser]);
 
   // Password visibility
   const [showLoginPassword, setShowLoginPassword] = useState(false);
