@@ -39,6 +39,7 @@ export default defineConfig({
     host: true,
     port: 5173,
     allowedHosts: true,
+    hmr: false,
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

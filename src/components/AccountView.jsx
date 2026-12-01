@@ -20,6 +20,17 @@ const SAUDI_CITIES = [
   'خميس مشيط', 'جازان', 'نجران', 'حائل', 'الجبيل', 'ينبع', 'مدينة أخرى'
 ];
 
+const REGISTER_DRAFT_KEY = 'angel_register_draft_v1';
+
+const loadRegisterDraft = () => {
+  try {
+    const raw = sessionStorage.getItem(REGISTER_DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export default function AccountView({
   currentUser = null,
   onLogin = () => ({ success: false, message: 'دخول غير متاح حالياً' }),
@@ -41,7 +52,11 @@ export default function AccountView({
   isPendingCheckout = false
 }) {
   // If not logged in: 'login' | 'register'
-  const [authMode, setAuthMode] = useState(isPendingCheckout ? 'register' : 'login');
+  const [authMode, setAuthMode] = useState(() => {
+    const draft = loadRegisterDraft();
+    if (isPendingCheckout) return 'register';
+    return draft?.authMode || 'login';
+  });
 
   useEffect(() => {
     if (isPendingCheckout && !currentUser) {
@@ -59,30 +74,59 @@ export default function AccountView({
   const [loginError, setLoginError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Register form state
-  const [registerData, setRegisterData] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    city: 'الرياض',
-    address: '',
-    deliveryNotes: '',
-    password: '',
-    confirmPassword: '',
-    otpCode: ''
+  // Register form state (persisted in sessionStorage so switching to email app never loses progress)
+  const [registerData, setRegisterData] = useState(() => {
+    const draft = loadRegisterDraft();
+    return draft?.registerData || {
+      name: '',
+      phone: '',
+      email: '',
+      city: 'الرياض',
+      address: '',
+      deliveryNotes: '',
+      password: '',
+      confirmPassword: '',
+      otpCode: ''
+    };
   });
   const [registerError, setRegisterError] = useState('');
-  const [otpSentEmail, setOtpSentEmail] = useState('');
-  const [otpStatusMsg, setOtpStatusMsg] = useState('');
+  const [otpSentEmail, setOtpSentEmail] = useState(() => loadRegisterDraft()?.otpSentEmail || '');
+  const [otpStatusMsg, setOtpStatusMsg] = useState(() => loadRegisterDraft()?.otpStatusMsg || '');
   const [otpSending, setOtpSending] = useState(false);
-  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpCooldownUntil, setOtpCooldownUntil] = useState(() => Number(loadRegisterDraft()?.otpCooldownUntil || 0));
+  const [otpCooldown, setOtpCooldown] = useState(() => {
+    const until = Number(loadRegisterDraft()?.otpCooldownUntil || 0);
+    return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+  });
   const googleBtnRef = useRef(null);
 
   useEffect(() => {
-    if (otpCooldown <= 0) return;
-    const id = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearTimeout(id);
-  }, [otpCooldown]);
+    if (currentUser) return;
+    try {
+      sessionStorage.setItem(REGISTER_DRAFT_KEY, JSON.stringify({
+        authMode,
+        registerData,
+        otpSentEmail,
+        otpStatusMsg,
+        otpCooldownUntil
+      }));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [currentUser, authMode, registerData, otpSentEmail, otpStatusMsg, otpCooldownUntil]);
+
+  useEffect(() => {
+    const syncRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((otpCooldownUntil - Date.now()) / 1000));
+      setOtpCooldown(remaining);
+      return remaining;
+    };
+    if (syncRemaining() <= 0) return;
+    const id = setInterval(() => {
+      if (syncRemaining() <= 0) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [otpCooldownUntil]);
 
   // Load Google Identity Services button when configured on backend
   useEffect(() => {
@@ -271,7 +315,9 @@ export default function AccountView({
       const result = await onRegister(payload);
       setIsSubmitting(false);
 
-      if (result && !result.success) {
+      if (result?.success) {
+        try { sessionStorage.removeItem(REGISTER_DRAFT_KEY); } catch {}
+      } else if (result && !result.success) {
         setRegisterError(result.message || 'حدث خطأ أثناء إنشاء الحساب، يرجى المحاولة مرة أخرى');
       }
     } catch (err) {
@@ -296,7 +342,8 @@ export default function AccountView({
 
     if (res?.success) {
       setOtpSentEmail(cleanEmail);
-      setOtpCooldown(60);
+      setOtpCooldownUntil(Date.now() + 120 * 1000);
+      setOtpCooldown(120);
       setOtpStatusMsg(res.message || 'تم إرسال رمز التحقق إلى بريدك الإلكتروني');
     } else {
       setRegisterError(res?.message || 'تعذر إرسال رمز التحقق حالياً');
@@ -629,7 +676,9 @@ export default function AccountView({
                         {otpSending
                           ? 'إرسال...'
                           : otpCooldown > 0
-                            ? `${otpCooldown}ث`
+                            ? (otpCooldown >= 60
+                                ? `${Math.floor(otpCooldown / 60)}:${String(otpCooldown % 60).padStart(2, '0')}`
+                                : `${otpCooldown}ث`)
                             : otpSentEmail
                               ? 'إعادة إرسال'
                               : 'إرسال الرمز'}

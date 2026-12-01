@@ -333,7 +333,7 @@ function getMailTransporter() {
 // In-memory hashed OTP store (email -> { hash, salt, expiresAt, attempts, lastSentAt })
 const emailOtpStore = new Map();
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const OTP_COOLDOWN_MS = 60 * 1000; // 60 seconds
+const OTP_COOLDOWN_MS = 120 * 1000; // 120 seconds (2 minutes)
 const OTP_MAX_ATTEMPTS = 5;
 
 function hashOtpCode(email, code, salt) {
