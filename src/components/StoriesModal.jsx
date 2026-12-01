@@ -114,6 +114,9 @@ export default function StoriesModal({
 
   const currentProduct = videoProducts[activeVideoIndex] || videoProducts[0] || {};
   const currentVideoSrc = currentProduct?.video || currentStory?.video;
+  const targetProduct = (currentStory?.videoProducts && currentStory.videoProducts.length > 0)
+    ? (currentStory.videoProducts[activeVideoIndex] || currentStory.videoProducts[0])
+    : (currentStory?.products?.find((p) => p.video && p.video === currentVideoSrc) || (currentProduct?.price ? currentProduct : null));
 
   const handleNext = () => {
     if (activeBarRef.current) activeBarRef.current.style.width = '0%';
@@ -356,8 +359,8 @@ export default function StoriesModal({
             onClick={(e) => {
               e.stopPropagation();
               onClose();
-              if (onOpenProduct && currentProduct?.id) {
-                onOpenProduct(currentProduct);
+              if (onOpenProduct && targetProduct?.id) {
+                onOpenProduct(targetProduct, currentStory.categoryId || targetProduct.category || null);
               } else if (onSelectCategory && currentStory.categoryId) {
                 onSelectCategory(currentStory.categoryId);
               }
