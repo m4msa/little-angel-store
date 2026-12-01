@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Sparkles, ArrowLeft, ShoppingBag } from 'lucide-react';
+import { X, Sparkles, ArrowLeft } from 'lucide-react';
 
 const defaultStoriesList = [
   {
@@ -50,8 +50,8 @@ export default function StoriesModal({
   initialStoryIndex = 0,
   stories: propStories,
   onSelectCategory,
-  onAddToCart,
-  onOpenCart
+  onOpenProduct,
+  storeSettings
 }) {
   const stories = (propStories && propStories.length > 0) ? propStories : defaultStoriesList;
 
@@ -319,22 +319,22 @@ export default function StoriesModal({
         <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/90 pointer-events-none" />
 
         {/* Story Header */}
-        <div className="relative z-10 p-4 pt-6 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+        <div className="relative z-10 p-4 pt-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#DF7E93] to-pink-400 p-0.5 border border-white flex items-center justify-center text-white shadow-md shrink-0">
               <Sparkles className="w-5 h-5 text-white" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-white text-xs font-black flex items-center gap-1.5">
-                <span>الملاك الصغير</span>
-                <span className="story-badge text-[10px] bg-[#DF7E93] text-white px-2 py-0.5 rounded-full font-bold">Story</span>
+                <span className="truncate">{storeSettings?.storeName || 'الملاك الصغير'}</span>
+                <span className="story-badge text-[10px] bg-[#DF7E93] text-white px-2 py-0.5 rounded-full font-bold shrink-0">Story</span>
               </p>
-              <span className="text-[11px] text-pink-200 font-bold block">{currentStory.tag}</span>
+              <span className="text-[11px] text-pink-200 font-bold block truncate">{currentStory.tag}</span>
             </div>
           </div>
-          {videoProducts.length > 1 && (
-            <span className="text-[10px] font-bold text-white/90 bg-black/45 px-2.5 py-1 rounded-full border border-white/20">
-              {activeVideoIndex + 1} من {videoProducts.length}
+          {currentProduct.price && (
+            <span className="story-price text-amber-300 font-extrabold text-sm bg-black/45 backdrop-blur-sm px-3 py-1 rounded-full border border-white/15 drop-shadow shrink-0">
+              {currentProduct.price} ر.س
             </span>
           )}
         </div>
@@ -347,73 +347,26 @@ export default function StoriesModal({
 
         {/* Story Bottom Content & CTA */}
         <div className="relative z-10 p-4 sm:p-5 space-y-3 text-center">
-          
-          {/* Multiple Video Selection Pills for this Section */}
-          {videoProducts.length > 1 && (
-            <div className="flex items-center justify-center gap-1.5 overflow-x-auto pb-1 max-w-full">
-              {videoProducts.map((vp, vIdx) => (
-                <button
-                  key={vp.id || vIdx}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveVideoIndex(vIdx);
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-all truncate max-w-[130px] ${
-                    vIdx === activeVideoIndex
-                      ? 'bg-white text-slate-900 shadow-md scale-105'
-                      : 'bg-black/50 text-white/80 hover:bg-black/70 border border-white/20'
-                  }`}
-                >
-                  {vp.name || `فيديو ${vIdx + 1}`}
-                </button>
-              ))}
-            </div>
-          )}
+          <h3 className="text-white text-lg sm:text-xl font-black leading-tight drop-shadow-md line-clamp-2">
+            {currentProduct.name || currentStory.title}
+          </h3>
 
-          <div className="space-y-1">
-            <h3 className="text-white text-base sm:text-lg font-black leading-tight drop-shadow-md line-clamp-1">
-              {currentProduct.name || currentStory.title}
-            </h3>
-            {currentProduct.price && (
-              <p className="story-price text-amber-300 font-extrabold text-sm drop-shadow">
-                {currentProduct.price} ر.س
-              </p>
-            )}
-            <p className="text-pink-100 text-[11px] sm:text-xs leading-relaxed max-w-xs mx-auto drop-shadow line-clamp-2">
-              {currentProduct.description || currentStory.subtitle}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 pt-1">
-            {currentProduct.id && onAddToCart && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAddToCart(currentProduct);
-                }}
-                className="story-cart-btn flex-1 bg-white hover:bg-pink-50 text-slate-900 text-xs font-black py-2.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 text-[#DF7E93]" />
-                <span>أضيفي للسلة</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClose();
-                if (onSelectCategory && currentStory.categoryId) {
-                  onSelectCategory(currentStory.categoryId);
-                }
-              }}
-              className="story-shop-btn flex-1 bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d56b82] hover:to-pink-600 text-white text-xs font-black py-2.5 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5"
-            >
-              <span>تسوقي القسم</span>
-              <ArrowLeft className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+              if (onOpenProduct && currentProduct?.id) {
+                onOpenProduct(currentProduct);
+              } else if (onSelectCategory && currentStory.categoryId) {
+                onSelectCategory(currentStory.categoryId);
+              }
+            }}
+            className="story-shop-btn w-full bg-gradient-to-r from-[#DF7E93] to-pink-500 hover:from-[#d56b82] hover:to-pink-600 text-white text-xs sm:text-sm font-black py-3 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
+          >
+            <span>الانتقال إلى المنتج</span>
+            <ArrowLeft className="w-4 h-4" />
+          </button>
         </div>
 
       </div>

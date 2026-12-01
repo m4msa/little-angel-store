@@ -2050,8 +2050,8 @@ export default function App() {
         initialStoryIndex={selectedStoryIndex}
         stories={activeStories}
         onSelectCategory={handleSelectCategory}
-        onAddToCart={handleAddToCart}
-        onOpenCart={handleOpenCartDrawer}
+        onOpenProduct={handleOpenProduct}
+        storeSettings={storeSettings}
       />
       </Suspense>
 
