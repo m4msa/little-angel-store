@@ -659,9 +659,18 @@ export default function AccountView({
                       placeholder="name@example.com"
                       value={registerData.email}
                       onChange={(e) => {
-                        setRegisterData({ ...registerData, email: e.target.value, otpCode: '' });
+                        const nextEmail = e.target.value;
+                        setRegisterData({ ...registerData, email: nextEmail, otpCode: '' });
                         if (otpStatusMsg) setOtpStatusMsg('');
-                        if (otpSentEmail) setOtpSentEmail('');
+                        if (registerError) setRegisterError('');
+                        if (otpSentEmail && nextEmail.trim().toLowerCase() !== otpSentEmail) {
+                          setOtpSentEmail('');
+                          setOtpCooldownUntil(0);
+                          setOtpCooldown(0);
+                        } else if (!otpSentEmail && otpCooldownUntil > 0) {
+                          setOtpCooldownUntil(0);
+                          setOtpCooldown(0);
+                        }
                       }}
                       className="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-[#DF7E93] focus:bg-white rounded-2xl py-2.5 px-3.5 text-xs font-bold outline-none text-left"
                       dir="ltr"
