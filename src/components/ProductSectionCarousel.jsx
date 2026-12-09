@@ -32,10 +32,15 @@ function ProductSectionCarousel({
   const delayTimerRef = useRef(null);
   const rtlSignRef = useRef(-1); // RTL scroll direction adjustment
 
-  // Mouse drag state for desktop interactions
-  const [isMouseDown, setIsMouseDown] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [scrollStartLeft, setScrollStartLeft] = useState(0);
+  // Mouse drag state & refs for desktop interactions (threshold separates clicks from drags)
+  const DRAG_THRESHOLD = 8;
+  const [isDragging, setIsDragging] = useState(false);
+  const isMouseDownRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartYRef = useRef(0);
+  const scrollStartLeftRef = useRef(0);
+  const didDragRef = useRef(false);
+  const dragResetTimerRef = useRef(null);
 
   // Fast Set lookups for cart & wishlist status
   const cartIdsSet = useMemo(() => new Set(cart.map((item) => item.id)), [cart]);
@@ -163,7 +168,11 @@ function ProductSectionCarousel({
     };
 
     window.addEventListener('scroll', handleWindowScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleWindowScroll);
+    return () => {
+      window.removeEventListener('scroll', handleWindowScroll);
+      if (dragResetTimerRef.current) clearTimeout(dragResetTimerRef.current);
+      if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+    };
   }, []);
 
   // Interaction handlers
@@ -186,37 +195,67 @@ function ProductSectionCarousel({
     if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
   };
 
-  const handleMouseLeave = () => {
-    setIsMouseDown(false);
+  const finishMouseDrag = (resumeDelay) => {
+    isMouseDownRef.current = false;
+    setIsDragging(false);
+    if (didDragRef.current) {
+      if (dragResetTimerRef.current) clearTimeout(dragResetTimerRef.current);
+      dragResetTimerRef.current = setTimeout(() => {
+        didDragRef.current = false;
+      }, 0);
+    }
     if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
     resumeTimeoutRef.current = setTimeout(() => {
       isInteractingRef.current = false;
-    }, 1500);
+    }, resumeDelay);
+  };
+
+  const handleMouseLeave = () => {
+    finishMouseDrag(1500);
   };
 
   const handleMouseDown = (e) => {
-    if (!containerRef.current) return;
-    setIsMouseDown(true);
+    if (e.button !== 0 || isTouchActiveRef.current || !containerRef.current) return;
+    if (dragResetTimerRef.current) clearTimeout(dragResetTimerRef.current);
+    isMouseDownRef.current = true;
+    didDragRef.current = false;
     isInteractingRef.current = true;
     if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
-    setStartX(e.pageX - containerRef.current.offsetLeft);
-    setScrollStartLeft(containerRef.current.scrollLeft);
+    dragStartXRef.current = e.clientX;
+    dragStartYRef.current = e.clientY;
+    scrollStartLeftRef.current = containerRef.current.scrollLeft;
   };
 
   const handleMouseMove = (e) => {
-    if (!isMouseDown || !containerRef.current) return;
+    if (!isMouseDownRef.current || !containerRef.current) return;
+    const deltaX = e.clientX - dragStartXRef.current;
+    const deltaY = e.clientY - dragStartYRef.current;
+
+    if (!didDragRef.current) {
+      if (Math.abs(deltaX) <= DRAG_THRESHOLD) return;
+      if (Math.abs(deltaY) > Math.abs(deltaX)) {
+        isMouseDownRef.current = false;
+        return;
+      }
+      didDragRef.current = true;
+      setIsDragging(true);
+    }
+
     e.preventDefault();
-    const x = e.pageX - containerRef.current.offsetLeft;
-    const walk = (x - startX) * 1.5;
-    containerRef.current.scrollLeft = scrollStartLeft - walk;
+    const walk = deltaX * 1.5;
+    containerRef.current.scrollLeft = scrollStartLeftRef.current - walk;
   };
 
   const handleMouseUp = () => {
-    setIsMouseDown(false);
-    if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
-    resumeTimeoutRef.current = setTimeout(() => {
-      isInteractingRef.current = false;
-    }, 2500);
+    finishMouseDrag(2500);
+  };
+
+  const handleClickCapture = (e) => {
+    if (didDragRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      didDragRef.current = false;
+    }
   };
 
   const handleExplore = () => {
@@ -276,15 +315,20 @@ function ProductSectionCarousel({
       <div className="relative">
         <div
           ref={containerRef}
-          className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-2.5 px-1 select-none cursor-grab active:cursor-grabbing"
+          className={`flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-2.5 px-1 select-none touch-manipulation ${
+            isDragging ? 'cursor-grabbing' : ''
+          }`}
           style={{ WebkitOverflowScrolling: 'touch' }}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
+          onClickCapture={handleClickCapture}
+          onDragStart={(e) => e.preventDefault()}
         >
           {products.map((prod) => (
             <div

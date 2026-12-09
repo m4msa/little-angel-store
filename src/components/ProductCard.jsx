@@ -64,23 +64,27 @@ function ProductCard({
   };
 
   return (
-    <div className="storefront-product-card group bg-white rounded-2xl border border-slate-200/80 hover:border-pink-200 overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(223,126,147,0.12)] transition-all duration-300 flex flex-col justify-between h-full select-none">
+    <div
+      onClick={handleCardClick}
+      onDragStart={(e) => e.preventDefault()}
+      className="storefront-product-card group bg-white rounded-2xl border border-slate-200/80 hover:border-pink-200 overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(223,126,147,0.12)] transition-all duration-300 flex flex-col justify-between h-full select-none cursor-pointer touch-manipulation"
+    >
       
       {/* 1. Media Container: Aspect 3:4 portrait matching luxury store theme */}
       <div 
-        className="relative aspect-[3/4] overflow-hidden bg-slate-50/50 cursor-pointer select-none"
-        onClick={handleCardClick}
+        className="relative aspect-[3/4] overflow-hidden bg-slate-50/50 select-none"
       >
         {/* Primary Media (Video or Lazy-loaded Image with error fallback) */}
         {isVideoPrimary && product.video ? (
-          <div className="w-full h-full relative bg-slate-900 flex items-center justify-center">
+          <div className="w-full h-full relative bg-slate-900 flex items-center justify-center pointer-events-none">
             <video
               src={product.video}
               autoPlay
               muted
               loop
               playsInline
-              className="w-full h-full object-cover"
+              draggable={false}
+              className="w-full h-full object-cover pointer-events-none"
             />
           </div>
         ) : (
@@ -88,7 +92,8 @@ function ProductCard({
             src={primaryImg}
             alt={product.name || 'منتج الملاك الصغير'}
             onError={handleImageError}
-            className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
+            draggable={false}
+            className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105 select-none"
             loading="lazy"
           />
         )}
@@ -97,7 +102,7 @@ function ProductCard({
         <button
           type="button"
           onClick={handleFavoriteClick}
-          className="absolute top-2.5 left-2.5 w-8 h-8 rounded-xl bg-white/90 hover:bg-white text-slate-400 hover:text-rose-500 shadow-xs border border-slate-100 flex items-center justify-center transition-all hover:scale-105 active:scale-95 z-10 cursor-pointer"
+          className="absolute top-2.5 left-2.5 w-8 h-8 rounded-xl bg-white/90 hover:bg-white text-slate-400 hover:text-rose-500 shadow-xs border border-slate-100 flex items-center justify-center transition-all hover:scale-105 active:scale-95 z-10 cursor-pointer touch-manipulation"
           title={isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
           aria-label={isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
         >
@@ -111,8 +116,7 @@ function ProductCard({
         {/* Title with adaptive font-size to prevent text clipping */}
         <div className="min-h-[2.85rem] sm:min-h-[3.25rem] flex items-center justify-center w-full px-0.5">
           <h3 
-            onClick={handleCardClick}
-            className={`font-bold text-slate-800 hover:text-[#DF7E93] transition-colors text-center cursor-pointer break-words w-full ${getTitleClampingStyle(product.name)}`}
+            className={`font-bold text-slate-800 hover:text-[#DF7E93] transition-colors text-center break-words w-full ${getTitleClampingStyle(product.name)}`}
             title={product.name}
           >
             {product.name}
@@ -198,7 +202,7 @@ function ProductCard({
           <button
             type="button"
             onClick={handleAddToCartClick}
-            className="w-full py-2 sm:py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md cursor-pointer"
+            className="w-full py-2 sm:py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md cursor-pointer touch-manipulation"
             title="تحديد الخيارات والمقاسات"
           >
             <ShoppingBag className="w-3.5 h-3.5 stroke-[2.2]" />
@@ -208,7 +212,7 @@ function ProductCard({
           <button
             type="button"
             onClick={handleAddToCartClick}
-            className={`w-full py-2 sm:py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer ${
+            className={`w-full py-2 sm:py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer touch-manipulation ${
               isInCart
                 ? 'pcard-btn-added bg-pink-50 text-[#DF7E93] border border-[#DF7E93]/40 font-black'
                 : 'pcard-btn bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md'
