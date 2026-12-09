@@ -1,9 +1,5 @@
-node_modules
-.vs
-dist
 .env
 .env.local
-cloudflared.exe
 *.log
 *.tmp
 tunnel_url.txt
