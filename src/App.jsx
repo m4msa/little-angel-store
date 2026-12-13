@@ -1867,10 +1867,10 @@ export default function App() {
         onOpenHelp={openHelpView}
       />
 
-      <main className={`w-full flex-1 space-y-8 sm:space-y-12 pb-10 sm:pb-12 transition-all duration-300 ${
+      <main className={`w-full flex-1 space-y-4 sm:space-y-12 pb-8 sm:pb-12 transition-all duration-300 ${
         currentTab === 'account' && !currentUser ? 'auth-themed' : ''
       } ${
-        isSearchOpen ? 'pt-[150px] sm:pt-[172px]' : 'pt-[94px] sm:pt-[110px]'
+        isSearchOpen ? 'pt-[126px] sm:pt-[172px]' : 'pt-[74px] sm:pt-[110px]'
       }`}>
         {currentTab === 'product' && selectedProduct ? (
           <ProductDetailView
@@ -2052,7 +2052,7 @@ export default function App() {
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 lg:gap-5">
+                    <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-4 lg:gap-5">
                       {filteredProducts.map((product) => (
                         <ProductCard
                           key={product.id}

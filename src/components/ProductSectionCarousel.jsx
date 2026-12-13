@@ -286,7 +286,7 @@ function ProductSectionCarousel({
   };
 
   return (
-    <section className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 space-y-4 select-none">
+    <section className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 space-y-2 sm:space-y-4 select-none">
       
       {/* 1. Theme-Aware Luxury Single-Photo Editorial Split Section Banner */}
       <div
@@ -305,35 +305,35 @@ function ProductSectionCarousel({
         {/* Subtle theme-aware decorative ambient glow */}
         <div className="storefront-banner-glow pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl" />
 
-        <div className="grid grid-cols-12 items-stretch min-h-[145px] sm:min-h-[180px] md:min-h-[205px]">
+        <div className="grid grid-cols-12 items-stretch min-h-[104px] sm:min-h-[180px] md:min-h-[205px]">
           {/* Right Side (RTL Start): Luxury Promotional Copy & CTA */}
-          <div className="col-span-7 sm:col-span-7 md:col-span-7 relative z-10 p-4 sm:p-6 md:p-8 flex flex-col justify-center gap-1.5 sm:gap-2 text-right">
-            <span className="storefront-section-pill inline-flex items-center gap-1.5 w-fit px-2.5 sm:px-3 py-1 rounded-full border text-[10px] sm:text-[11px] font-extrabold shadow-2xs">
-              <Sparkles className="w-3 h-3 shrink-0" />
+          <div className="col-span-7 sm:col-span-7 md:col-span-7 relative z-10 p-2.5 sm:p-6 md:p-8 flex flex-col justify-center gap-1 sm:gap-2 text-right">
+            <span className="storefront-section-pill inline-flex items-center gap-1 sm:gap-1.5 w-fit px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border text-[8.5px] sm:text-[11px] font-extrabold shadow-2xs max-w-full">
+              <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
               <span className="truncate">{sectionMeta.tagline}</span>
             </span>
 
-            <h3 className="storefront-section-title text-base sm:text-2xl md:text-[26px] font-black leading-tight tracking-tight transition-colors">
+            <h3 className="storefront-section-title text-[13px] sm:text-2xl md:text-[26px] font-black leading-tight tracking-tight transition-colors">
               {title}
             </h3>
 
             {subtitle && (
-              <p className="storefront-section-subtitle text-[11px] sm:text-xs md:text-sm leading-relaxed line-clamp-2 max-w-xl font-medium">
+              <p className="storefront-section-subtitle text-[9.5px] sm:text-xs md:text-sm leading-snug sm:leading-relaxed line-clamp-2 max-w-xl font-medium">
                 {subtitle}
               </p>
             )}
 
-            <div className="pt-1">
-              <span className="storefront-section-cta inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full border shadow-2xs transition-all">
+            <div className="pt-0.5 sm:pt-1">
+              <span className="storefront-section-cta inline-flex items-center gap-1 sm:gap-1.5 text-[9.5px] sm:text-xs font-extrabold px-2.5 sm:px-4 py-1 sm:py-2 rounded-full border shadow-2xs transition-all">
                 <span>تصفحي التشكيلة ({products.length})</span>
-                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+                <ArrowLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5 transition-transform group-hover:-translate-x-1" />
               </span>
             </div>
           </div>
 
           {/* Left Side (RTL End): Single Crisp Framed Real Product Photo */}
           {image && (
-            <div className="col-span-5 sm:col-span-5 md:col-span-5 relative overflow-hidden min-h-[145px] sm:min-h-[180px] md:min-h-[205px]">
+            <div className="col-span-5 sm:col-span-5 md:col-span-5 relative overflow-hidden min-h-[104px] sm:min-h-[180px] md:min-h-[205px]">
               <img
                 src={image}
                 alt={title}
@@ -352,7 +352,7 @@ function ProductSectionCarousel({
       <div className="relative">
         <div
           ref={containerRef}
-          className={`flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-2.5 px-1 select-none touch-manipulation ${
+          className={`flex gap-2 sm:gap-4 overflow-x-auto scrollbar-none py-1.5 sm:py-2.5 px-0.5 sm:px-1 select-none touch-manipulation ${
             isDragging ? 'cursor-grabbing' : ''
           }`}
           style={{ WebkitOverflowScrolling: 'touch' }}
@@ -370,7 +370,7 @@ function ProductSectionCarousel({
           {products.map((prod) => (
             <div
               key={prod.id}
-              className="carousel-item w-[150px] xs:w-[160px] sm:w-[172px] md:w-[180px] lg:w-[188px] xl:w-[192px] shrink-0 flex flex-col"
+              className="carousel-item w-[116px] xs:w-[122px] sm:w-[172px] md:w-[180px] lg:w-[188px] xl:w-[192px] shrink-0 flex flex-col"
             >
               <ProductCard
                 product={prod}

@@ -92,36 +92,36 @@ export default function HeroCarousel({ onExploreClick }) {
           {/* Decorative Soft Ambient Glow */}
           <div className="storefront-banner-glow pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full blur-2xl" />
 
-          <div className="grid grid-cols-12 items-stretch min-h-[168px] sm:min-h-[205px] lg:min-h-[235px]">
+          <div className="grid grid-cols-12 items-stretch min-h-[118px] sm:min-h-[205px] lg:min-h-[235px]">
             {/* Right Editorial Copy Column (RTL Start) */}
-            <div className="col-span-7 sm:col-span-7 lg:col-span-7 relative z-10 p-4 sm:p-6 lg:p-8 flex flex-col justify-center gap-1.5 sm:gap-2.5 text-right">
-              <div className="hero-badge inline-flex items-center gap-1.5 w-fit bg-[#A32E45] text-white text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full shadow-2xs">
-                <Sparkles className="w-3 h-3 shrink-0" />
+            <div className="col-span-7 sm:col-span-7 lg:col-span-7 relative z-10 p-2.5 sm:p-6 lg:p-8 flex flex-col justify-center gap-1 sm:gap-2.5 text-right">
+              <div className="hero-badge inline-flex items-center gap-1 sm:gap-1.5 w-fit bg-[#A32E45] text-white text-[8.5px] sm:text-xs font-bold px-2 sm:px-3 py-0.5 sm:py-1 rounded-full shadow-2xs">
+                <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
                 <span className="truncate">{slide.badge}</span>
               </div>
 
-              <h2 className="text-sm sm:text-xl lg:text-[28px] font-black text-slate-900 leading-snug tracking-tight line-clamp-2">
+              <h2 className="text-xs sm:text-xl lg:text-[28px] font-black text-slate-900 leading-snug tracking-tight line-clamp-2">
                 {slide.title}
               </h2>
 
-              <p className="text-[11px] sm:text-xs lg:text-sm text-slate-600 leading-relaxed max-w-xl font-medium line-clamp-2">
+              <p className="text-[9.5px] sm:text-xs lg:text-sm text-slate-600 leading-snug sm:leading-relaxed max-w-xl font-medium line-clamp-2">
                 {slide.subtitle}
               </p>
 
-              <div className="pt-1 flex items-center gap-3">
+              <div className="pt-0.5 sm:pt-1 flex items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => onExploreClick(slide.category)}
-                  className="hero-cta-btn bg-[#A32E45] hover:bg-[#8F2338] text-white font-bold text-[11px] sm:text-xs px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl shadow-xs inline-flex items-center gap-1.5 hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
+                  className="hero-cta-btn bg-[#A32E45] hover:bg-[#8F2338] text-white font-bold text-[9.5px] sm:text-xs px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-lg sm:rounded-xl shadow-xs inline-flex items-center gap-1 sm:gap-1.5 hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
                 >
                   <span>{slide.buttonText}</span>
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </button>
               </div>
             </div>
 
             {/* Left Single-Photo Showcase Column (RTL End) */}
-            <div className="col-span-5 sm:col-span-5 lg:col-span-5 relative overflow-hidden min-h-[168px] sm:min-h-[205px] lg:min-h-[235px]">
+            <div className="col-span-5 sm:col-span-5 lg:col-span-5 relative overflow-hidden min-h-[118px] sm:min-h-[205px] lg:min-h-[235px]">
               <img
                 key={slide.id}
                 src={slide.image}

@@ -67,7 +67,7 @@ function ProductCard({
     <div
       onClick={handleCardClick}
       onDragStart={(e) => e.preventDefault()}
-      className="storefront-product-card group bg-white rounded-2xl border border-slate-200/80 hover:border-pink-200 overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(223,126,147,0.12)] transition-all duration-300 flex flex-col justify-between h-full select-none cursor-pointer touch-manipulation"
+      className="storefront-product-card group bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 hover:border-pink-200 overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(223,126,147,0.12)] transition-all duration-300 flex flex-col justify-between h-full select-none cursor-pointer touch-manipulation"
     >
       
       {/* 1. Media Container: Aspect 3:4 portrait matching luxury store theme */}
@@ -102,21 +102,21 @@ function ProductCard({
         <button
           type="button"
           onClick={handleFavoriteClick}
-          className="absolute top-2.5 left-2.5 w-8 h-8 rounded-xl bg-white/90 hover:bg-white text-slate-400 hover:text-rose-500 shadow-xs border border-slate-100 flex items-center justify-center transition-all hover:scale-105 active:scale-95 z-10 cursor-pointer touch-manipulation"
+          className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-white/90 hover:bg-white text-slate-400 hover:text-rose-500 shadow-xs border border-slate-100 flex items-center justify-center transition-all hover:scale-105 active:scale-95 z-10 cursor-pointer touch-manipulation"
           title={isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
           aria-label={isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
         >
-          <Heart className={`w-4 h-4 transition-colors ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
+          <Heart className={`w-3 h-3 sm:w-4 sm:h-4 transition-colors ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
         </button>
       </div>
 
       {/* 2. Content & Pricing Details */}
-      <div className="p-2.5 sm:p-3 sm:pb-3.5 text-center flex-1 flex flex-col justify-between space-y-2.5">
+      <div className="p-1.5 sm:p-3 sm:pb-3.5 text-center flex-1 flex flex-col justify-between space-y-1.5 sm:space-y-2.5">
         
         {/* Title with adaptive font-size to prevent text clipping */}
-        <div className="min-h-[2.85rem] sm:min-h-[3.25rem] flex items-center justify-center w-full px-0.5">
+        <div className="min-h-[2.2rem] sm:min-h-[3.25rem] flex items-center justify-center w-full px-0.5">
           <h3 
-            className={`font-bold text-slate-800 hover:text-[#DF7E93] transition-colors text-center break-words w-full ${getTitleClampingStyle(product.name)}`}
+            className={`font-bold text-slate-800 hover:text-[#DF7E93] transition-colors text-center break-words w-full max-sm:!text-[10.5px] max-sm:!leading-tight ${getTitleClampingStyle(product.name)}`}
             title={product.name}
           >
             {product.name}
@@ -125,23 +125,23 @@ function ProductCard({
 
         {/* Price & Offer Badges */}
         <div className="space-y-0.5">
-          <div className="flex items-center justify-center gap-1.5">
-            <span className="pcard-price text-sm sm:text-base font-black text-slate-900">
-              {product.price} <span className="text-xs font-semibold text-slate-500">ر.س</span>
+          <div className="flex items-center justify-center gap-1 sm:gap-1.5 flex-wrap">
+            <span className="pcard-price text-[11px] sm:text-base font-black text-slate-900">
+              {product.price} <span className="text-[9px] sm:text-xs font-semibold text-slate-500">ر.س</span>
             </span>
             {product.originalPrice && (
-              <span className="price-old text-xs text-slate-400 line-through font-medium">
+              <span className="price-old text-[9px] sm:text-xs text-slate-400 line-through font-medium">
                 {product.originalPrice} ر.س
               </span>
             )}
           </div>
 
           {discountPercent > 0 ? (
-            <p className="badge-discount-inline inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black text-white shadow-2xs">
+            <p className="badge-discount-inline inline-block px-1.5 sm:px-2.5 py-0.5 rounded-full text-[8.5px] sm:text-[10px] font-black text-white shadow-2xs">
               خصم {discountPercent}%
             </p>
           ) : (
-            <p className="pcard-tag-note text-[11px] text-slate-500 font-medium px-2 py-0.5 rounded-full inline-block">
+            <p className="pcard-tag-note text-[9px] sm:text-[11px] text-slate-500 font-medium px-1.5 sm:px-2 py-0.5 rounded-full inline-block leading-tight">
               {product.hasCustomName ? 'تطريز الاسم مجاناً حسب الطلب' : requiresOptions ? 'متوفر بعدة خيارات' : 'شحن وتوصيل فوري'}
             </p>
           )}
@@ -149,7 +149,7 @@ function ProductCard({
 
         {/* 2.5. Star Rating: Fractional Stars ("نجمة مكسرة"), Visual Only, No Numbers, Default 5 */}
         <div 
-          className="flex items-center justify-center py-0.5" 
+          className="flex items-center justify-center py-0 sm:py-0.5" 
           title={`تقييم المنتج: ${ratingValue} من 5 نجوم`}
         >
           <div className="flex items-center gap-0.5" dir="rtl">
@@ -164,7 +164,7 @@ function ProductCard({
                 return (
                   <Star 
                     key={starIndex} 
-                    className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" 
+                    className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400 shrink-0" 
                   />
                 );
               }
@@ -172,23 +172,23 @@ function ProductCard({
                 return (
                   <Star 
                     key={starIndex} 
-                    className="w-3.5 h-3.5 fill-slate-200 text-slate-200 shrink-0" 
+                    className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 fill-slate-200 text-slate-200 shrink-0" 
                   />
                 );
               }
 
               // Fractional Star ("نجمة مكسرة"): 100% identical Lucide Star size with RTL width clipping
               return (
-                <div key={starIndex} className="relative w-3.5 h-3.5 shrink-0 inline-block overflow-hidden">
+                <div key={starIndex} className="relative w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 shrink-0 inline-block overflow-hidden">
                   {/* Empty background Lucide star */}
-                  <Star className="w-3.5 h-3.5 fill-slate-200 text-slate-200 absolute inset-0" />
+                  <Star className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 fill-slate-200 text-slate-200 absolute inset-0" />
                   {/* Filled golden Lucide star clipped from right in RTL */}
                   <div 
                     className="absolute inset-y-0 right-0 overflow-hidden pointer-events-none"
                     style={{ width: `${fillPercent}%` }}
                   >
-                    <div className="w-3.5 h-3.5 relative">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 absolute top-0 right-0" />
+                    <div className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 relative">
+                      <Star className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400 absolute top-0 right-0" />
                     </div>
                   </div>
                 </div>
@@ -202,17 +202,17 @@ function ProductCard({
           <button
             type="button"
             onClick={handleAddToCartClick}
-            className="w-full py-2 sm:py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md cursor-pointer touch-manipulation"
+            className="w-full py-1.5 sm:py-2.5 px-1.5 sm:px-2.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md cursor-pointer touch-manipulation"
             title="تحديد الخيارات والمقاسات"
           >
-            <ShoppingBag className="w-3.5 h-3.5 stroke-[2.2]" />
-            <span>أضف إلى السلة</span>
+            <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.2] shrink-0" />
+            <span className="truncate">أضف إلى السلة</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={handleAddToCartClick}
-            className={`w-full py-2 sm:py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs cursor-pointer touch-manipulation ${
+            className={`w-full py-1.5 sm:py-2.5 px-1.5 sm:px-2.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs cursor-pointer touch-manipulation ${
               isInCart
                 ? 'pcard-btn-added bg-pink-50 text-[#DF7E93] border border-[#DF7E93]/40 font-black'
                 : 'pcard-btn bg-[#DF7E93] hover:bg-[#D46B82] text-white shadow-pink-200/50 hover:shadow-md'
@@ -221,13 +221,13 @@ function ProductCard({
           >
             {isInCart ? (
               <>
-                <Check className="w-4 h-4 text-[#DF7E93] stroke-[2.5]" />
-                <span>تمت الإضافة للسلة</span>
+                <Check className="w-3 h-3 sm:w-4 sm:h-4 text-[#DF7E93] stroke-[2.5] shrink-0" />
+                <span className="truncate">تمت الإضافة</span>
               </>
             ) : (
               <>
-                <ShoppingBag className="w-3.5 h-3.5 stroke-[2.2]" />
-                <span>أضف إلى السلة</span>
+                <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.2] shrink-0" />
+                <span className="truncate">أضف إلى السلة</span>
               </>
             )}
           </button>
