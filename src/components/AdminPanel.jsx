@@ -1499,7 +1499,7 @@ export default function AdminPanel({
   }, [isProductModalOpen, isCategoryModalOpen, selectedOrder, confirmDialog.isOpen]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-7 select-none">
+    <div className="admin-dashboard-shell max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2.5 sm:py-6 space-y-3 sm:space-y-7 select-none">
       
       {/* Toast Alert */}
       {toastMessage && (
@@ -1510,28 +1510,28 @@ export default function AdminPanel({
       )}
 
       {/* 1. Header Bar: Profile & Action buttons */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 sm:gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-xs font-extrabold text-slate-500">مركز القيادة والتحكم الشامل 100%</span>
-            <span className="text-[11px] font-mono bg-pink-50 text-brand-700 px-2.5 py-0.5 rounded-md font-bold border border-pink-100">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-[10.5px] sm:text-xs font-extrabold text-slate-500">مركز القيادة والتحكم الشامل 100%</span>
+            <span className="text-[10px] sm:text-[11px] font-mono bg-pink-50 text-brand-700 px-2 py-0.5 rounded-md font-bold border border-pink-100">
               {settingsForm.storeName}
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+          <h2 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1">
             لوحة إدارة المتجر - تحكم المبرمج الكامل
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-[10.5px] sm:text-xs text-slate-500 mt-0.5 leading-snug">
             بضغطات بسيطة يمكنك تعديل الألوان، الأسماء، المنتجات، الأقسام، الشحن، والكوبونات بكل حرية وأمان.
           </p>
           {currentUser && (
-            <div className="mt-2.5 flex items-center gap-2 flex-wrap text-xs">
+            <div className="mt-1.5 sm:mt-2.5 flex items-center gap-1.5 sm:gap-2 flex-wrap text-[10.5px] sm:text-xs">
               <span className="font-bold text-slate-400">المستخدم الحالي:</span>
-              <span className="font-bold text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+              <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
                 {currentUser.name}
               </span>
-              <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+              <span className={`text-[10px] sm:text-[11px] font-black px-2 py-0.5 rounded-full border ${
                 currentUser.role === 'admin' 
                   ? 'bg-purple-50 text-purple-700 border-purple-200' 
                   : 'bg-sky-50 text-sky-700 border-sky-200'
@@ -1539,7 +1539,7 @@ export default function AdminPanel({
                 {ROLE_PRESETS[currentUser.role]?.label || currentUser.role}
               </span>
               {currentUser.email && (
-                <span className="font-mono text-slate-400 text-[11px] dir-ltr">
+                <span className="font-mono text-slate-400 text-[10px] sm:text-[11px] dir-ltr">
                   ({currentUser.email})
                 </span>
               )}
@@ -1547,14 +1547,14 @@ export default function AdminPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 shrink-0">
           {isAllowedOrders && (
             <button
               type="button"
               onClick={() => setIsOrdersReportModalOpen(true)}
-              className="flex items-center gap-2 bg-[#DF7E93] hover:bg-[#c9667d] text-white px-4 py-2.5 rounded-2xl text-xs font-black transition-all shadow-xs active:scale-95 cursor-pointer"
+              className="flex items-center gap-1.5 sm:gap-2 bg-[#DF7E93] hover:bg-[#c9667d] text-white px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-black transition-all shadow-xs active:scale-95 cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
+              <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>تقارير وطباعة PDF</span>
             </button>
           )}
@@ -1562,89 +1562,89 @@ export default function AdminPanel({
           <button
             type="button"
             onClick={onReturnToStore}
-            className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs active:scale-95"
+            className="flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-bold transition-all shadow-xs active:scale-95"
           >
-            <Store className="w-4 h-4 text-brand-600" />
+            <Store className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-600" />
             <span>معاينة المتجر المباشر</span>
           </button>
 
           <button
             type="button"
             onClick={onLogout}
-            className="flex items-center gap-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all active:scale-95"
+            className="flex items-center gap-1.5 sm:gap-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-bold transition-all active:scale-95"
             title="تسجيل خروج"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>خروج</span>
           </button>
         </div>
       </div>
 
       {/* 2. Quick Overview Stats Cards (Strictly Permitted Cards Only) */}
-      <div className="flex flex-wrap gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-4">
         {isAllowedOrders && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">إجمالي المبيعات</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{totalSales} ر.س</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">إجمالي المبيعات</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{totalSales} ر.س</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <DollarSign className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <DollarSign className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedOrders && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">الطلبات المسجلة</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeOrders.length} طلب</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">الطلبات المسجلة</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeOrders.length} طلب</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
-              <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedProducts && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">المنتجات المعروضة</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeProducts.length} منتج</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">المنتجات المعروضة</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeProducts.length} منتج</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-              <Package className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+              <Package className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedCategories && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">الأقسام النشطة</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeCategories.filter(c => c && c.id !== 'all').length} قسم</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">الأقسام النشطة</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeCategories.filter(c => c && c.id !== 'all').length} قسم</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-              <Layers className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
           </div>
         )}
 
         {isAllowedReviews && (
-          <div className="flex-1 min-w-[140px] sm:min-w-[180px] bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-400 font-bold">التقييمات والتعليقات</p>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 mt-1">{safeReviews.length} تقييم</h3>
+          <div className="sm:flex-1 sm:min-w-[180px] bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-bold truncate">التقييمات والتعليقات</p>
+              <h3 className="text-sm sm:text-2xl font-black text-slate-900 mt-0.5 sm:mt-1 truncate">{safeReviews.length} تقييم</h3>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Star className="w-5 h-5 sm:w-6 sm:h-6 fill-amber-400" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Star className="w-4 h-4 sm:w-6 sm:h-6 fill-amber-400" />
             </div>
           </div>
         )}
       </div>
 
       {/* 3. Main Navigation Tab Bar (Strict Zero-Visibility: Only Authorized Tabs) */}
-      <div className="bg-white p-2 rounded-3xl border border-slate-200/80 shadow-xs overflow-x-auto scrollbar-none">
+      <div className="admin-tab-bar bg-white p-1.5 sm:p-2 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-1.5 min-w-max">
           {isAllowedProducts && (
             <button
@@ -2097,7 +2097,7 @@ export default function AdminPanel({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
             {safeCategories.filter(c => c && c.id !== 'all').map((cat, catIdx, visibleCats) => {
               const productCount = safeProducts.filter(p => p && p.category === cat.id).length;
               const isDragging = draggingCatId === cat.id;
@@ -2147,7 +2147,7 @@ export default function AdminPanel({
                   }`}
                 >
                   {/* Category Banner Preview */}
-                  <div className="relative h-28 sm:h-32 bg-slate-100 overflow-hidden">
+                  <div className="relative h-20 sm:h-32 bg-slate-100 overflow-hidden">
                     {cat.image ? (
                       <img src={sanitizeUrl(cat.image, DEFAULT_IMAGE)} alt={cat.name} draggable={false} className="w-full h-full object-cover pointer-events-none" />
                     ) : (

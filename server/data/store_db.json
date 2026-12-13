@@ -3484,6 +3484,46 @@
   ],
   "users": [
     {
+      "name": "احمد الجابري",
+      "phone": "775080196",
+      "email": "amen41423@gmail.com",
+      "country": "اليمن",
+      "city": "صنعاء",
+      "district": "سعوان",
+      "address": "",
+      "deliveryNotes": "",
+      "password": "scrypt:29f4278a94ee35f6145459b70be7a124:3733a4408b0d513252540ed9880c30af93340a3bb95d7226bac1bbd3d70138f8600757e81a638b57efda19bbb318d341c5cdc8364ce13263cc1f9f4ada8dc2ec",
+      "emailVerified": true,
+      "role": "customer",
+      "permissions": {
+        "categoriesMode": "none",
+        "allowedCategories": [],
+        "canAddProduct": false,
+        "canUploadProductImages": false,
+        "canUploadProductVideos": false,
+        "canEditProduct": false,
+        "canEditProductBasic": false,
+        "canEditPrice": false,
+        "canEditProductImages": false,
+        "canEditProductVideos": false,
+        "canToggleStock": false,
+        "canToggleCustomName": false,
+        "canEditProductColors": false,
+        "canEditProductSizes": false,
+        "canDeleteProduct": false,
+        "canAddCategory": false,
+        "canEditCategory": false,
+        "canDeleteCategory": false,
+        "canManageCategories": false,
+        "canManageOrders": false,
+        "canManageReviews": false,
+        "canManageSettings": false,
+        "canManageUsers": false
+      },
+      "id": "USR-1797157268926",
+      "createdAt": "١٣‏/١٢‏/٢٠٢٦"
+    },
+    {
       "name": "emadjmal90@gmail.com",
       "phone": "0555163460",
       "email": "emadjmal90@gmail.com",
@@ -3654,6 +3694,50 @@
     }
   ],
   "orders": [
+    {
+      "id": "ORD-253944-193",
+      "date": "١٣‏/١٢‏/٢٠٢٦",
+      "customerId": "USR-1797157268926",
+      "customer": {
+        "name": "احمد الجابري",
+        "phone": "0550550550",
+        "email": "amen41423@gmail.com",
+        "city": "صنعاء",
+        "address": "سعوان.",
+        "paymentMethod": "cod",
+        "paymentReference": "",
+        "paymentReceiptImage": "",
+        "paymentDetails": []
+      },
+      "items": [
+        {
+          "id": 97,
+          "name": "بطانية مواليد صوفية زيتي فاتح وغامق مطرزة بالاسم (الأكثر طلباً)",
+          "price": 160,
+          "quantity": 1,
+          "image": "/media/posts/tt-191.jpg",
+          "selectedSize": "مقاس موحد / قياسي",
+          "selectedColor": "زيتي فاتح",
+          "customBabyName": "",
+          "nameLanguage": "ar",
+          "threadColor": "",
+          "customNotes": "",
+          "customDesignFile": false
+        }
+      ],
+      "subtotal": 160,
+      "discountAmount": 0,
+      "shippingCost": 0,
+      "shippingPendingApproval": true,
+      "shippingApprovedByAdmin": false,
+      "total": 160,
+      "appliedCoupon": null,
+      "notes": "",
+      "status": "جاري المعالجة",
+      "isArchived": false,
+      "createdAt": "2026-12-13T10:21:54.789Z",
+      "updatedAt": "2026-12-13T10:23:10.801Z"
+    },
     {
       "id": "ORD-797856-424",
       "date": "١٣‏/١٢‏/٢٠٢٦",
@@ -5234,7 +5318,7 @@
   },
   "meta": {
     "createdAt": "2026-11-25T20:50:51.008Z",
-    "updatedAt": "2026-12-12T23:54:23.675Z",
+    "updatedAt": "2026-12-13T10:23:10.801Z",
     "version": "1.0.0"
   },
   "reviews": [
