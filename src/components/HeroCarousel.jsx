@@ -61,10 +61,11 @@ export default function HeroCarousel({ onExploreClick }) {
   const handleDragEnd = (clientX) => {
     if (dragStartX === null || !isDragging) return;
     const diff = clientX - dragStartX;
+    // Natural RTL swipe: dragging right (diff > 45) advances to next slide, dragging left (diff < -45) goes back
     if (diff > 45) {
-      setCurrentSlide((prev) => (prev > 0 ? prev - 1 : slides.length - 1));
-    } else if (diff < -45) {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
+    } else if (diff < -45) {
+      setCurrentSlide((prev) => (prev > 0 ? prev - 1 : slides.length - 1));
     }
     setDragStartX(null);
     setIsDragging(false);
