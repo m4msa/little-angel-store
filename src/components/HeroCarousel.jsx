@@ -92,9 +92,9 @@ export default function HeroCarousel({ onExploreClick }) {
           {/* Decorative Soft Ambient Glow */}
           <div className="storefront-banner-glow pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full blur-2xl" />
 
-          <div className="grid grid-cols-12 items-stretch min-h-[118px] sm:min-h-[205px] lg:min-h-[235px]">
+          <div className="grid grid-cols-12 items-stretch min-h-[126px] sm:min-h-[205px] lg:min-h-[235px]">
             {/* Right Editorial Copy Column (RTL Start) */}
-            <div className="col-span-7 sm:col-span-7 lg:col-span-7 relative z-10 p-2.5 sm:p-6 lg:p-8 flex flex-col justify-center gap-1 sm:gap-2.5 text-right">
+            <div className="col-span-7 sm:col-span-7 lg:col-span-7 relative z-10 px-2.5 pt-2.5 pb-6 sm:p-6 sm:pb-8 lg:p-8 flex flex-col justify-center gap-1 sm:gap-2.5 text-right">
               <div className="hero-badge inline-flex items-center gap-1 sm:gap-1.5 w-fit bg-[#A32E45] text-white text-[8.5px] sm:text-xs font-bold px-2 sm:px-3 py-0.5 sm:py-1 rounded-full shadow-2xs">
                 <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
                 <span className="truncate">{slide.badge}</span>
@@ -121,7 +121,7 @@ export default function HeroCarousel({ onExploreClick }) {
             </div>
 
             {/* Left Single-Photo Showcase Column (RTL End) */}
-            <div className="col-span-5 sm:col-span-5 lg:col-span-5 relative overflow-hidden min-h-[118px] sm:min-h-[205px] lg:min-h-[235px]">
+            <div className="col-span-5 sm:col-span-5 lg:col-span-5 relative overflow-hidden min-h-[126px] sm:min-h-[205px] lg:min-h-[235px]">
               <img
                 key={slide.id}
                 src={slide.image}
@@ -135,7 +135,7 @@ export default function HeroCarousel({ onExploreClick }) {
           </div>
 
           {/* Compact Pagination Indicators */}
-          <div className="absolute bottom-2 right-4 sm:right-6 z-20 flex items-center gap-1">
+          <div className="absolute bottom-0.5 sm:bottom-2 right-3 sm:right-6 z-20 flex items-center gap-1">
             {slides.map((_, idx) => (
               <button
                 key={idx}
