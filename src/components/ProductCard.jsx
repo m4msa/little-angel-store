@@ -90,7 +90,7 @@ function ProductCard({
         ) : (
           <img
             src={primaryImg}
-            alt={product.name || 'منتج الملاك الصغير'}
+            alt={product.name || 'منتج شركة تجهيز المواليد'}
             onError={handleImageError}
             draggable={false}
             className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105 select-none"

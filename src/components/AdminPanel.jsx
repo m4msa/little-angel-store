@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Package, ShoppingBag, Plus, Trash2, Edit3, Upload, Image as ImageIcon, 
   DollarSign, FolderPlus, Folder, Layers, Check, Truck, 
   X, LogOut, Store, Eye, EyeOff, Percent, Palette, Video, MessageCircle, Phone, Mail, MapPin, Sparkles,
   Tag, Search, CheckCircle2, AlertTriangle, AlertCircle, Star, Power, ThumbsUp,
   Users, UserCheck, Shield, ShieldCheck, Key, Lock, Unlock, Sliders, CheckSquare, Square, UserPlus, Ruler, Link2,
-  ArrowRight, RotateCcw, ArrowUpDown, ArrowUp, ArrowDown, GripVertical
+  ArrowRight, RotateCcw, ArrowUpDown, ArrowUp, ArrowDown, GripVertical, Printer, Archive, CreditCard
 } from 'lucide-react';
 import { 
   sanitizeString, 
@@ -17,6 +18,25 @@ import {
 import UserPermissionsModal from './UserPermissionsModal';
 import UserEditModal from './UserEditModal';
 import InteractiveColorBox from './InteractiveColorBox';
+import OrdersMonthlyReportModal from './OrdersMonthlyReportModal';
+import {
+  ORDER_STATUS_OPTIONS,
+  getOrderStatusMeta,
+  isOrderArchived,
+  isOrderPending,
+  normalizeOrderStatus
+} from '../utils/orderStatuses';
+import { SECTION_TAGLINES } from './ProductSectionCarousel';
+import {
+  MAX_PAYMENT_FIELDS,
+  MAX_PAYMENT_METHODS,
+  PAYMENT_FIELD_TYPES,
+  getAllPaymentMethods,
+  resolvePaymentMethodsConfig,
+  getPaymentMethodLabel,
+  getDefaultFieldsForMethod
+} from '../utils/paymentMethods';
+import PaymentMethodLogo from './PaymentMethodLogo';
 import {
   DEFAULT_THEME_COLORS,
   PRESET_COLOR_THEMES,
@@ -61,7 +81,7 @@ const PRESET_COLORS = [
   'بني كراميل'
 ];
 
-const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=600&q=80';
+const DEFAULT_IMAGE = '/media/posts/tt-000.jpg';
 const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
 export default function AdminPanel({
@@ -76,6 +96,7 @@ export default function AdminPanel({
   onReorderCategories = () => {},
   orders = [],
   onUpdateOrderStatus = () => {},
+  onArchiveOrder = () => {},
   onLogout = () => {},
   onReturnToStore = () => {},
   storeSettings = {},
@@ -93,7 +114,19 @@ export default function AdminPanel({
   onAuthProvidersUpdated = () => {}
 }) {
   // Navigation Tabs: 'products' | 'categories' | 'orders' | 'users' | 'reviews' | 'branding' | 'discounts' | 'contact'
-  const [activeTab, setActiveTab] = useState('products');
+  const [activeTab, setActiveTabState] = useState(() => {
+    try {
+      return sessionStorage.getItem('angel_admin_active_tab') || 'products';
+    } catch {
+      return 'products';
+    }
+  });
+  const setActiveTab = (tab) => {
+    setActiveTabState(tab);
+    try {
+      sessionStorage.setItem('angel_admin_active_tab', tab);
+    } catch {}
+  };
   
   // Feedback toast state with timer cleanup
   const [toastMessage, setToastMessage] = useState('');
@@ -117,8 +150,8 @@ export default function AdminPanel({
 
   // Safe defaults for settings
   const [settingsForm, setSettingsForm] = useState({
-    storeName: storeSettings?.storeName || 'الملاك الصغير',
-    storeSubtitle: storeSettings?.storeSubtitle || 'Little Angel Store',
+    storeName: storeSettings?.storeName || 'شركة تجهيز المواليد',
+    storeSubtitle: storeSettings?.storeSubtitle || 'شركة تجهيز المواليد',
     storeDescription: storeSettings?.storeDescription || 'المتجر الفاخر لأطقم استقبال المواليد الملكية، التفصيل حسب الطلب وتطريز اسم المولود مجاناً مع أسرع توصيل لجميع المدن.',
     logoUrl: storeSettings?.logoUrl || '/logo.png',
     ...resolveThemeColors(storeSettings),
@@ -144,8 +177,13 @@ export default function AdminPanel({
     showFooterPaymentMethods: Boolean(storeSettings?.showFooterPaymentMethods),
     taxNumber: storeSettings?.taxNumber ?? '',
     commercialRegister: storeSettings?.commercialRegister ?? '',
-    testimonialsSubtitle: storeSettings?.testimonialsSubtitle ?? 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير'
+    testimonialsSubtitle: storeSettings?.testimonialsSubtitle ?? 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات شركة تجهيز المواليد',
+    paymentMethodsConfig: resolvePaymentMethodsConfig(storeSettings?.paymentMethodsConfig)
   });
+
+  const [activePaymentConfigMethod, setActivePaymentConfigMethod] = useState('apple-pay');
+  const [newPaymentMethodName, setNewPaymentMethodName] = useState('');
+  const [newPaymentMethodLogo, setNewPaymentMethodLogo] = useState('');
 
   const [activeColorSection, setActiveColorSection] = useState('storefront_layout');
   const [activeColorSlot, setActiveColorSlot] = useState('headerBgColor');
@@ -174,7 +212,8 @@ export default function AdminPanel({
         ...prev,
         ...storeSettings,
         ...resolveThemeColors(storeSettings),
-        coupons: getConfiguredCoupons(storeSettings)
+        coupons: getConfiguredCoupons(storeSettings),
+        paymentMethodsConfig: resolvePaymentMethodsConfig(storeSettings?.paymentMethodsConfig)
       }));
     }
   }, [storeSettings]);
@@ -294,6 +333,124 @@ export default function AdminPanel({
     }
   };
 
+  const updatePaymentMethodEntry = (methodId, updater) => {
+    setSettingsForm((prev) => {
+      const currentMap = resolvePaymentMethodsConfig(prev.paymentMethodsConfig);
+      const currentMethod = currentMap[methodId] || { enabled: true, fields: [] };
+      const updatedMethod = typeof updater === 'function' ? updater(currentMethod) : { ...currentMethod, ...updater };
+      return {
+        ...prev,
+        paymentMethodsConfig: {
+          ...currentMap,
+          [methodId]: updatedMethod
+        }
+      };
+    });
+  };
+
+  const handleAddPaymentField = (methodId, presetType = 'text') => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const existing = Array.isArray(method.fields) ? method.fields : [];
+      if (existing.length >= MAX_PAYMENT_FIELDS) {
+        showToast(`الحد الأقصى هو ${MAX_PAYMENT_FIELDS} حقلاً لكل وسيلة دفع.`);
+        return method;
+      }
+      const nextField = {
+        id: `pf-${methodId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        label:
+          presetType === 'readonly'
+            ? 'رقم الحساب / الآيبان'
+            : presetType === 'image'
+              ? 'صورة إشعار التحويل'
+              : 'الرقم المرجعي للعملية',
+        type: presetType,
+        value: '',
+        placeholder: presetType === 'text' ? 'أدخل الرقم المرجعي هنا...' : '',
+        required: presetType === 'text'
+      };
+      return { ...method, fields: [...existing, nextField] };
+    });
+  };
+
+  const handleUpdatePaymentField = (methodId, fieldIdx, patch) => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const fields = Array.isArray(method.fields) ? [...method.fields] : [];
+      if (!fields[fieldIdx]) return method;
+      const merged = { ...fields[fieldIdx], ...patch };
+      if (merged.type === 'readonly') merged.required = false;
+      fields[fieldIdx] = merged;
+      return { ...method, fields };
+    });
+  };
+
+  const handleMovePaymentField = (methodId, fieldIdx, dir) => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const fields = Array.isArray(method.fields) ? [...method.fields] : [];
+      const targetIdx = fieldIdx + dir;
+      if (targetIdx < 0 || targetIdx >= fields.length) return method;
+      const [moved] = fields.splice(fieldIdx, 1);
+      fields.splice(targetIdx, 0, moved);
+      return { ...method, fields };
+    });
+  };
+
+  const handleDeletePaymentField = (methodId, fieldIdx) => {
+    updatePaymentMethodEntry(methodId, (method) => {
+      const fields = Array.isArray(method.fields) ? method.fields.filter((_, i) => i !== fieldIdx) : [];
+      return { ...method, fields };
+    });
+  };
+
+  const handleAddCustomPaymentMethod = () => {
+    const cleanLabel = sanitizeString(newPaymentMethodName, 80);
+    if (!cleanLabel) {
+      showToast('يرجى إدخال اسم وسيلة الدفع الجديدة.');
+      return;
+    }
+    const currentMap = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+    if (Object.keys(currentMap).length >= MAX_PAYMENT_METHODS) {
+      showToast(`الحد الأقصى هو ${MAX_PAYMENT_METHODS} وسيلة دفع.`);
+      return;
+    }
+    const newId = `custom-${Date.now()}`;
+    const nextMap = {
+      ...currentMap,
+      [newId]: {
+        id: newId,
+        label: cleanLabel,
+        logoUrl: sanitizeUrl(newPaymentMethodLogo, ''),
+        isCustom: true,
+        enabled: true,
+        fields: getDefaultFieldsForMethod(newId)
+      }
+    };
+    setSettingsForm((prev) => ({ ...prev, paymentMethodsConfig: nextMap }));
+    setActivePaymentConfigMethod(newId);
+    setNewPaymentMethodName('');
+    setNewPaymentMethodLogo('');
+    showToast(`تمت إضافة وسيلة الدفع "${cleanLabel}" — اضغط حفظ إعدادات الدفع لاعتمادها.`);
+  };
+
+  const handleDeleteCustomPaymentMethod = (methodId) => {
+    const currentMap = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+    if (!currentMap[methodId]?.isCustom) return;
+    const nextMap = { ...currentMap };
+    delete nextMap[methodId];
+    setSettingsForm((prev) => ({ ...prev, paymentMethodsConfig: nextMap }));
+    setActivePaymentConfigMethod('cod');
+    showToast('تم حذف وسيلة الدفع المخصصة — اضغط حفظ إعدادات الدفع لاعتماد التغيير.');
+  };
+
+  const handleSavePaymentMethodsConfig = () => {
+    const resolved = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+    const nextSettings = { ...settingsForm, paymentMethodsConfig: resolved };
+    setSettingsForm(nextSettings);
+    if (typeof onUpdateSettings === 'function') {
+      onUpdateSettings(nextSettings);
+      showToast('تم حفظ إعدادات وسائل الدفع وحقولها المخصصة بنجاح!');
+    }
+  };
+
   const handleSaveSettings = (e) => {
     if (e) e.preventDefault();
     if (typeof onUpdateSettings === 'function') {
@@ -326,7 +483,8 @@ export default function AdminPanel({
         showFooterPaymentMethods: Boolean(settingsForm.showFooterPaymentMethods),
         taxNumber: sanitizeString(settingsForm.taxNumber, 50),
         commercialRegister: sanitizeString(settingsForm.commercialRegister, 50),
-        testimonialsSubtitle: sanitizeString(settingsForm.testimonialsSubtitle, 250)
+        testimonialsSubtitle: sanitizeString(settingsForm.testimonialsSubtitle, 250),
+        paymentMethodsConfig: resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig)
       };
       onUpdateSettings(sanitizedSettings);
       showToast('تم حفظ إعدادات وألوان الموقع بنجاح وتطبيقها فوراً!');
@@ -540,11 +698,17 @@ export default function AdminPanel({
   const [productStockFilter, setProductStockFilter] = useState('all');
   const [productSort, setProductSort] = useState({ key: null, direction: 'asc' });
 
-  // Long-press drag-and-drop state for reordering categories (touch + mouse)
+  // Long-press & handle drag-and-drop state for reordering categories (touch + mouse)
   const [draggingCatId, setDraggingCatId] = useState(null);
   const [dragOverCatId, setDragOverCatId] = useState(null);
+  const draggingCatIdRef = useRef(null);
+  const dragOverCatIdRef = useRef(null);
   const catLongPressTimerRef = useRef(null);
   const catPointerStartRef = useRef({ x: 0, y: 0 });
+  const safeCategoriesRef = useRef(safeCategories);
+  const onReorderCategoriesRef = useRef(onReorderCategories);
+  safeCategoriesRef.current = safeCategories;
+  onReorderCategoriesRef.current = onReorderCategories;
   const canReorderCats = Boolean(currentOperatorPerms.canEditCategory || currentOperatorPerms.canManageCategories);
 
   const cancelCatLongPress = () => {
@@ -554,44 +718,100 @@ export default function AdminPanel({
     }
   };
 
+  const startCatDrag = (catId) => {
+    cancelCatLongPress();
+    if (navigator.vibrate) navigator.vibrate(25);
+    draggingCatIdRef.current = catId;
+    dragOverCatIdRef.current = catId;
+    setDraggingCatId(catId);
+    setDragOverCatId(catId);
+  };
+
+  const moveCategoryByStep = (catId, direction) => {
+    if (!canReorderCats || !catId) return;
+    const currentOrder = safeCategoriesRef.current.filter((c) => c && c.id !== 'all').map((c) => c.id);
+    const fromIdx = currentOrder.indexOf(catId);
+    const toIdx = fromIdx + direction;
+    if (fromIdx === -1 || toIdx < 0 || toIdx >= currentOrder.length) return;
+    const nextOrder = [...currentOrder];
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+    onReorderCategoriesRef.current(nextOrder);
+  };
+
   useEffect(() => {
     if (!draggingCatId) return;
 
-    const handlePointerMove = (e) => {
-      if (e.cancelable) e.preventDefault();
-      const el = document.elementFromPoint(e.clientX, e.clientY);
+    const updateDragTargetAtPoint = (clientX, clientY) => {
+      // Auto-scroll smoothly when dragging near viewport top/bottom
+      if (clientY < 80) {
+        window.scrollBy(0, -14);
+      } else if (clientY > window.innerHeight - 80) {
+        window.scrollBy(0, 14);
+      }
+      const el = document.elementFromPoint(clientX, clientY);
       const card = el?.closest?.('[data-cat-id]');
       const targetId = card?.getAttribute('data-cat-id');
-      if (targetId && targetId !== dragOverCatId) {
+      if (targetId && targetId !== dragOverCatIdRef.current) {
+        dragOverCatIdRef.current = targetId;
         setDragOverCatId(targetId);
       }
     };
 
-    const handlePointerUp = () => {
-      if (draggingCatId && dragOverCatId && draggingCatId !== dragOverCatId) {
-        const currentOrder = safeCategories.filter((c) => c && c.id !== 'all').map((c) => c.id);
-        const fromIdx = currentOrder.indexOf(draggingCatId);
-        const toIdx = currentOrder.indexOf(dragOverCatId);
+    const handlePointerMove = (e) => {
+      if (e.cancelable) e.preventDefault();
+      updateDragTargetAtPoint(e.clientX, e.clientY);
+    };
+
+    const handleTouchMove = (e) => {
+      if (e.cancelable) e.preventDefault();
+      const touch = e.touches && e.touches[0];
+      if (touch) {
+        updateDragTargetAtPoint(touch.clientX, touch.clientY);
+      }
+    };
+
+    const finishDrag = () => {
+      const fromId = draggingCatIdRef.current;
+      const toId = dragOverCatIdRef.current;
+      if (fromId && toId && fromId !== toId) {
+        const currentOrder = safeCategoriesRef.current.filter((c) => c && c.id !== 'all').map((c) => c.id);
+        const fromIdx = currentOrder.indexOf(fromId);
+        const toIdx = currentOrder.indexOf(toId);
         if (fromIdx !== -1 && toIdx !== -1) {
           const nextOrder = [...currentOrder];
           const [moved] = nextOrder.splice(fromIdx, 1);
           nextOrder.splice(toIdx, 0, moved);
-          onReorderCategories(nextOrder);
+          onReorderCategoriesRef.current(nextOrder);
         }
       }
+      draggingCatIdRef.current = null;
+      dragOverCatIdRef.current = null;
       setDraggingCatId(null);
       setDragOverCatId(null);
     };
 
+    const handlePointerCancel = (e) => {
+      // On mobile touch, ignore spurious pointercancel and let touchend finish the drop
+      if (e && e.pointerType === 'touch') return;
+      finishDrag();
+    };
+
     window.addEventListener('pointermove', handlePointerMove, { passive: false });
-    window.addEventListener('pointerup', handlePointerUp);
-    window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('touchend', finishDrag);
+    window.addEventListener('touchcancel', finishDrag);
+    window.addEventListener('pointercancel', handlePointerCancel);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('touchend', finishDrag);
+      window.removeEventListener('touchcancel', finishDrag);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
-  }, [draggingCatId, dragOverCatId, safeCategories, onReorderCategories]);
+  }, [draggingCatId]);
 
   const handleProductSort = (key) => {
     setProductSort((prev) => {
@@ -639,18 +859,28 @@ export default function AdminPanel({
     });
   }, [filteredProducts, productSort, safeCategories]);
 
-  // Orders Filter & Search
+  // Orders Filter, Search, Archiving & Monthly Report Modal
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
+  const [orderArchiveView, setOrderArchiveView] = useState('active'); // 'active' | 'archived' | 'all'
+  const [isOrdersReportModalOpen, setIsOrdersReportModalOpen] = useState(false);
+
+  const activeOrdersCount = safeOrders.filter(o => o && !isOrderArchived(o)).length;
+  const archivedOrdersCount = safeOrders.filter(o => o && isOrderArchived(o)).length;
 
   const filteredOrders = safeOrders.filter(ord => {
     if (!ord) return false;
+    const archived = isOrderArchived(ord);
+    if (orderArchiveView === 'active' && archived) return false;
+    if (orderArchiveView === 'archived' && !archived) return false;
+
     const cleanSearch = orderSearch.trim().toLowerCase();
     const idMatch = ord.id && ord.id.toLowerCase().includes(cleanSearch);
     const nameMatch = ord.customer?.name && ord.customer.name.toLowerCase().includes(cleanSearch);
     const phoneMatch = ord.customer?.phone && ord.customer.phone.includes(cleanSearch);
     const matchesSearch = !cleanSearch || idMatch || nameMatch || phoneMatch;
-    const matchesStatus = orderStatusFilter === 'all' || ord.status === orderStatusFilter;
+    const ordStatus = normalizeOrderStatus(ord.status);
+    const matchesStatus = orderStatusFilter === 'all' || ordStatus === orderStatusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -700,7 +930,7 @@ export default function AdminPanel({
     primaryMediaType: 'image',
     primaryImageIndex: 0,
     description: '',
-    tags: ['#الملاك_الصغير', '#جديد'],
+    tags: ['#شركة_تجهيز_المواليد', '#جديد'],
     inStock: true
   });
 
@@ -717,6 +947,7 @@ export default function AdminPanel({
   const [categoryName, setCategoryName] = useState('');
   const [categoryStoryName, setCategoryStoryName] = useState('');
   const [categoryImage, setCategoryImage] = useState('');
+  const [categoryTagline, setCategoryTagline] = useState('');
   const [categorySubtitle, setCategorySubtitle] = useState('');
   const [categoryFormError, setCategoryFormError] = useState('');
 
@@ -731,8 +962,12 @@ export default function AdminPanel({
           ? Number(selectedOrder.shippingCost)
           : Number(settingsForm.standardShippingFee ?? 25)
       );
+      const latest = safeOrders.find((o) => o && o.id === selectedOrder.id);
+      if (latest && JSON.stringify(latest) !== JSON.stringify(selectedOrder)) {
+        setSelectedOrder(latest);
+      }
     }
-  }, [selectedOrder, settingsForm.standardShippingFee]);
+  }, [selectedOrder, safeOrders, settingsForm.standardShippingFee]);
 
   // Modal Container Refs for Top-Start & Smart Scroll Restoration
   const productModalContainerRef = useRef(null);
@@ -775,8 +1010,12 @@ export default function AdminPanel({
     onConfirm: null
   });
 
-  const totalSales = safeOrders.reduce((sum, order) => sum + (Number(order?.total) || 0), 0);
-  const pendingOrdersCount = safeOrders.filter(o => o && (o.status === 'قيد التجهيز' || o.status === 'قيد المراجعة')).length;
+  const totalSales = Math.round(
+    safeOrders
+      .filter(o => o && normalizeOrderStatus(o.status) !== 'ملغي')
+      .reduce((sum, order) => sum + (Number(order?.total) || 0), 0) * 100
+  ) / 100;
+  const pendingOrdersCount = safeOrders.filter(o => isOrderPending(o)).length;
 
   // Handlers for products
   const handleOpenAddProduct = () => {
@@ -801,7 +1040,7 @@ export default function AdminPanel({
       primaryMediaType: 'image',
       primaryImageIndex: 0,
       description: '',
-      tags: ['#الملاك_الصغير', '#جديد'],
+      tags: ['#شركة_تجهيز_المواليد', '#جديد'],
       inStock: true
     });
     setTagInput('');
@@ -830,7 +1069,7 @@ export default function AdminPanel({
 
     const existingTags = Array.isArray(prod.tags) && prod.tags.length > 0 
       ? prod.tags 
-      : (prod.tag ? [prod.tag.startsWith('#') ? prod.tag : `#${prod.tag}`] : ['#الملاك_الصغير']);
+      : (prod.tag ? [prod.tag.startsWith('#') ? prod.tag : `#${prod.tag}`] : ['#شركة_تجهيز_المواليد']);
     const hasDisc = Boolean(prod.originalPrice && Number(prod.originalPrice) > Number(prod.price));
 
     setProductForm({
@@ -1189,6 +1428,7 @@ export default function AdminPanel({
 
     const cleanCatName = sanitizeString(categoryName, 80);
     const cleanStoryName = sanitizeString(categoryStoryName, 40) || cleanCatName;
+    const cleanTagline = sanitizeString(categoryTagline, 140);
     const cleanSubtitle = sanitizeString(categorySubtitle, 200);
     const cleanCatImage = sanitizeUrl(categoryImage, '');
 
@@ -1203,6 +1443,7 @@ export default function AdminPanel({
           ...editingCategory,
           name: cleanCatName,
           storyName: cleanStoryName,
+          tagline: cleanTagline,
           image: cleanCatImage,
           subtitle: cleanSubtitle
         });
@@ -1215,6 +1456,7 @@ export default function AdminPanel({
           id: newId,
           name: cleanCatName,
           storyName: cleanStoryName,
+          tagline: cleanTagline,
           image: cleanCatImage,
           subtitle: cleanSubtitle
         });
@@ -1223,6 +1465,7 @@ export default function AdminPanel({
     }
     setCategoryName('');
     setCategoryStoryName('');
+    setCategoryTagline('');
     setCategoryImage('');
     setCategorySubtitle('');
     handleCloseCategoryModal();
@@ -1245,12 +1488,22 @@ export default function AdminPanel({
     safeOpenExternal(waUrl);
   };
 
+  useEffect(() => {
+    const anyFullPageOpen = isProductModalOpen || isCategoryModalOpen || Boolean(selectedOrder) || confirmDialog.isOpen;
+    if (!anyFullPageOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isProductModalOpen, isCategoryModalOpen, selectedOrder, confirmDialog.isOpen]);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-7 select-none animate-fadeIn">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-7 select-none">
       
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-bounce">
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-bounce">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
@@ -1294,7 +1547,18 @@ export default function AdminPanel({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {isAllowedOrders && (
+            <button
+              type="button"
+              onClick={() => setIsOrdersReportModalOpen(true)}
+              className="flex items-center gap-2 bg-[#DF7E93] hover:bg-[#c9667d] text-white px-4 py-2.5 rounded-2xl text-xs font-black transition-all shadow-xs active:scale-95 cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>تقارير وطباعة PDF</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onReturnToStore}
@@ -1496,7 +1760,7 @@ export default function AdminPanel({
               }`}
             >
               <Tag className="w-4 h-4" />
-              <span>الشحن والكوبونات والعروض</span>
+              <span>الشحن والدفع والكوبونات</span>
             </button>
           )}
 
@@ -1820,6 +2084,7 @@ export default function AdminPanel({
                   setCategoryName('');
                   setCategoryStoryName('');
                   setCategoryImage('');
+                  setCategoryTagline('');
                   setCategorySubtitle('');
                   setCategoryFormError('');
                   setIsCategoryModalOpen(true);
@@ -1833,7 +2098,7 @@ export default function AdminPanel({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {safeCategories.filter(c => c && c.id !== 'all').map((cat, catIdx) => {
+            {safeCategories.filter(c => c && c.id !== 'all').map((cat, catIdx, visibleCats) => {
               const productCount = safeProducts.filter(p => p && p.category === cat.id).length;
               const isDragging = draggingCatId === cat.id;
               const isDragTarget = draggingCatId && draggingCatId !== cat.id && dragOverCatId === cat.id;
@@ -1841,26 +2106,36 @@ export default function AdminPanel({
                 <div
                   key={cat.id}
                   data-cat-id={cat.id}
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     if (!canReorderCats || e.button > 0 || e.target.closest('button')) return;
+                    if (e.target.closest('[data-cat-drag-handle]')) {
+                      if (e.cancelable) e.preventDefault();
+                      startCatDrag(cat.id);
+                      return;
+                    }
                     catPointerStartRef.current = { x: e.clientX, y: e.clientY };
                     cancelCatLongPress();
                     catLongPressTimerRef.current = setTimeout(() => {
-                      if (navigator.vibrate) navigator.vibrate(25);
-                      setDraggingCatId(cat.id);
-                      setDragOverCatId(cat.id);
-                    }, 320);
+                      startCatDrag(cat.id);
+                    }, 300);
                   }}
                   onPointerMove={(e) => {
-                    if (draggingCatId || !catLongPressTimerRef.current) return;
+                    if (draggingCatIdRef.current || !catLongPressTimerRef.current) return;
                     const dx = Math.abs(e.clientX - catPointerStartRef.current.x);
                     const dy = Math.abs(e.clientY - catPointerStartRef.current.y);
-                    if (dx > 10 || dy > 10) cancelCatLongPress();
+                    if (dx > 14 || dy > 14) cancelCatLongPress();
                   }}
                   onPointerUp={cancelCatLongPress}
                   onPointerCancel={cancelCatLongPress}
-                  onContextMenu={(e) => { if (draggingCatId) e.preventDefault(); }}
-                  style={draggingCatId ? { touchAction: 'none' } : undefined}
+                  onContextMenu={(e) => { if (canReorderCats) e.preventDefault(); }}
+                  style={{
+                    WebkitTouchCallout: 'none',
+                    WebkitUserSelect: 'none',
+                    userSelect: 'none',
+                    touchAction: draggingCatId ? 'none' : 'pan-y'
+                  }}
                   className={`bg-white rounded-3xl border overflow-hidden transition-all flex flex-col justify-between select-none ${
                     canReorderCats ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
@@ -1874,7 +2149,7 @@ export default function AdminPanel({
                   {/* Category Banner Preview */}
                   <div className="relative h-28 sm:h-32 bg-slate-100 overflow-hidden">
                     {cat.image ? (
-                      <img src={sanitizeUrl(cat.image, DEFAULT_IMAGE)} alt={cat.name} className="w-full h-full object-cover pointer-events-none" />
+                      <img src={sanitizeUrl(cat.image, DEFAULT_IMAGE)} alt={cat.name} draggable={false} className="w-full h-full object-cover pointer-events-none" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-400">
                         <Folder className="w-8 h-8 text-brand-300" />
@@ -1883,8 +2158,15 @@ export default function AdminPanel({
                     <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-lg">
                       {productCount} منتجات
                     </span>
-                    <span className="absolute top-2.5 right-2.5 bg-white/90 backdrop-blur-xs text-slate-800 text-[10px] font-black px-2 py-0.5 rounded-lg border border-slate-200 flex items-center gap-1 shadow-xs">
-                      {canReorderCats && <GripVertical className="w-3 h-3 text-[#DF7E93]" />}
+                    <span
+                      data-cat-drag-handle={canReorderCats ? 'true' : undefined}
+                      style={canReorderCats ? { touchAction: 'none' } : undefined}
+                      title={canReorderCats ? 'اسحب فوراً لإعادة ترتيب القسم' : undefined}
+                      className={`absolute top-2.5 right-2.5 bg-white/95 backdrop-blur-xs text-slate-800 text-[10px] font-black px-2.5 py-1 rounded-lg border border-slate-200 flex items-center gap-1 shadow-xs ${
+                        canReorderCats ? 'cursor-grab active:cursor-grabbing hover:border-[#DF7E93]' : ''
+                      }`}
+                    >
+                      {canReorderCats && <GripVertical className="w-3.5 h-3.5 text-[#DF7E93]" />}
                       <span>#{catIdx + 1}</span>
                     </span>
                   </div>
@@ -1904,7 +2186,31 @@ export default function AdminPanel({
                     </div>
 
                     {((currentOperatorPerms.canEditCategory || currentOperatorPerms.canManageCategories) || (currentOperatorPerms.canDeleteCategory || currentOperatorPerms.canManageCategories)) && (
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 mt-2">
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 mt-2">
+                        {canReorderCats ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={catIdx === 0}
+                              onClick={() => moveCategoryByStep(cat.id, -1)}
+                              title="تقديم القسم للأمام"
+                              className="p-1.5 rounded-lg border border-slate-200/80 bg-slate-50 hover:bg-pink-50 hover:text-[#DF7E93] text-slate-600 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={catIdx === visibleCats.length - 1}
+                              onClick={() => moveCategoryByStep(cat.id, 1)}
+                              title="تأخير القسم للخلف"
+                              className="p-1.5 rounded-lg border border-slate-200/80 bg-slate-50 hover:bg-pink-50 hover:text-[#DF7E93] text-slate-600 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : <div />}
+
+                        <div className="flex items-center gap-2">
                         {(currentOperatorPerms.canEditCategory || currentOperatorPerms.canManageCategories) && (
                           <button
                             type="button"
@@ -1914,6 +2220,7 @@ export default function AdminPanel({
                               setCategoryName(cat.name || '');
                               setCategoryStoryName(cat.storyName || cat.name || '');
                               setCategoryImage(cat.image || '');
+                              setCategoryTagline(cat.tagline || SECTION_TAGLINES[cat.id]?.tagline || '');
                               setCategorySubtitle(cat.subtitle || '');
                               setCategoryFormError('');
                               setIsCategoryModalOpen(true);
@@ -1945,6 +2252,7 @@ export default function AdminPanel({
                             <Trash2 className="w-4 h-4" />
                           </button>
                         )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1956,20 +2264,52 @@ export default function AdminPanel({
       )}
 
       {/* ======================================================== */}
-      {/* TAB 3: 🛍️ ORDERS & SALES (الطلبات والمبيعات وتواصل واتساب) */}
+      {/* TAB 3: 🛍️ ORDERS & SALES (الطلبات والمبيعات والأرشفة والتقارير) */}
       {/* ======================================================== */}
       {isAllowedOrders && activeTab === 'orders' && (
         <div className="space-y-5 animate-fadeIn">
-          {/* Header & Filter */}
+          {/* Header, Archive View Switcher, Report Button & Filter */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-lg font-black text-slate-900">سجل الطلبات الواردة والمبيعات</h3>
-                <p className="text-xs text-slate-500">إدارة الطلبات، تحديث حالات الشحن، ومراسلة الزبائن مباشرة عبر واتساب بضغطة زر.</p>
+                <h3 className="text-lg font-black text-slate-900">سجل الطلبات الواردة والأرشيف</h3>
+                <p className="text-xs text-slate-500">
+                  تحفظ جميع الطلبات بشكل دائم ولا تُحذف أبداً — يمكنك تحديث الحالة لحظياً للمستخدم، ترحيل الطلبات المكتملة إلى الأرشيف، أو طباعة تقرير الأصناف الشهري.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsOrdersReportModalOpen(true)}
+                className="flex items-center justify-center gap-2 bg-[#DF7E93] hover:bg-[#c9667d] text-white px-4 py-2.5 rounded-2xl text-xs font-black shadow-sm transition-all cursor-pointer shrink-0 active:scale-95"
+              >
+                <Printer className="w-4 h-4" />
+                <span>تخصيص وطباعة تقارير PDF</span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+            {/* Active / Archived / All Sub-Tabs */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {[
+                { id: 'active', label: `الطلبات النشطة (${activeOrdersCount})` },
+                { id: 'archived', label: `الأرشيف والمنتهية (${archivedOrdersCount})` },
+                { id: 'all', label: `كافة الطلبات (${safeOrders.length})` }
+              ].map((viewOpt) => (
+                <button
+                  key={viewOpt.id}
+                  type="button"
+                  onClick={() => setOrderArchiveView(viewOpt.id)}
+                  className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer ${
+                    orderArchiveView === viewOpt.id
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {viewOpt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
               <div className="relative">
                 <input
                   type="text"
@@ -1988,11 +2328,9 @@ export default function AdminPanel({
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2.5 text-xs font-bold outline-none focus:border-brand-500 text-slate-700"
                 >
                   <option value="all">كافة حالات الطلب ({safeOrders.length})</option>
-                  <option value="قيد التجهيز">قيد التجهيز</option>
-                  <option value="قيد المراجعة">قيد المراجعة</option>
-                  <option value="تم الشحن">تم الشحن</option>
-                  <option value="تم التوصيل">تم التوصيل</option>
-                  <option value="ملغي">ملغي</option>
+                  {ORDER_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -2001,7 +2339,9 @@ export default function AdminPanel({
           {filteredOrders.length === 0 ? (
             <div className="bg-white rounded-3xl p-16 text-center border border-slate-200/80 text-slate-400 text-xs space-y-2">
               <ShoppingBag className="w-12 h-12 mx-auto text-slate-300" />
-              <p className="font-bold text-slate-700 text-base">لا توجد طلبات مطابقة للبحث</p>
+              <p className="font-bold text-slate-700 text-base">
+                {orderArchiveView === 'archived' ? 'لا توجد طلبات مؤرشفة بعد' : 'لا توجد طلبات مطابقة للبحث'}
+              </p>
             </div>
           ) : (
             <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
@@ -2013,85 +2353,119 @@ export default function AdminPanel({
                       <th className="p-4">العميل</th>
                       <th className="p-4">المدينة والعنوان</th>
                       <th className="p-4">المبلغ والدفع</th>
-                      <th className="p-4">الحالة</th>
+                      <th className="p-4">الحالة (متزامنة مع العميل)</th>
+                      <th className="p-4 text-center">ترحيل للأرشيف</th>
                       <th className="p-4 text-center">مراسلة واتساب</th>
                       <th className="p-4 text-center">التفاصيل</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredOrders.map((ord) => (
-                      <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="p-4 font-mono font-bold text-brand-600">
-                          {ord.id}
-                          <span className="block text-[10px] text-slate-400 font-normal">{ord.date}</span>
-                        </td>
-                        <td className="p-4">
-                          <p className="font-bold text-slate-900 text-sm">{ord.customer?.name}</p>
-                          <p className="font-mono text-slate-500 text-[11px]" dir="ltr">{ord.customer?.phone}</p>
-                        </td>
-                        <td className="p-4 text-slate-600 max-w-xs">
-                          <p className="font-bold text-slate-800">{ord.customer?.city}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{ord.customer?.address}</p>
-                        </td>
-                        <td className="p-4">
-                          <span className="font-black text-slate-900 text-sm">{ord.total} ر.س</span>
-                          <span className="block text-[10px] font-bold text-slate-400 uppercase">
-                            {ord.customer?.paymentMethod || 'الدفع عند الاستلام'}
-                          </span>
-                          {ord.shippingPendingApproval && !ord.shippingApprovedByAdmin ? (
-                            <span className="inline-block mt-1 text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
-                              بانتظار تحديد التوصيل
+                    {filteredOrders.map((ord) => {
+                      const statusMeta = getOrderStatusMeta(ord.status);
+                      const archived = isOrderArchived(ord);
+                      return (
+                        <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="p-4 font-mono font-bold text-brand-600">
+                            {ord.id}
+                            <span className="block text-[10px] text-slate-400 font-normal">{ord.date}</span>
+                          </td>
+                          <td className="p-4">
+                            <p className="font-bold text-slate-900 text-sm">{ord.customer?.name}</p>
+                            <p className="font-mono text-slate-500 text-[11px]" dir="ltr">{ord.customer?.phone}</p>
+                          </td>
+                          <td className="p-4 text-slate-600 max-w-xs">
+                            <p className="font-bold text-slate-800">{ord.customer?.city}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{ord.customer?.address}</p>
+                          </td>
+                          <td className="p-4">
+                            <span className="font-black text-slate-900 text-sm">{ord.total} ر.س</span>
+                            <span className="block text-[10px] font-bold text-slate-500">
+                              {getPaymentMethodLabel(ord.customer?.paymentMethod, settingsForm.paymentMethodsConfig)}
                             </span>
-                          ) : (
-                            <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700">
-                              التوصيل: {ord.shippingCost === 0 ? 'مجاني' : `${ord.shippingCost ?? 0} ر.س`}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4">
-                          <select
-                            value={ord.status || 'قيد التجهيز'}
-                            onChange={(e) => {
-                              if (typeof onUpdateOrderStatus === 'function') onUpdateOrderStatus(ord.id, e.target.value);
-                              showToast(`تم تحديث حالة الطلب (${ord.id}) إلى "${e.target.value}"`);
-                            }}
-                            className={`rounded-xl p-1.5 text-xs font-bold outline-none border ${
-                              ord.status === 'تم التوصيل' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                              ord.status === 'تم الشحن' ? 'bg-sky-50 text-sky-700 border-sky-200' :
-                              ord.status === 'ملغي' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                              'bg-amber-50 text-amber-800 border-amber-200'
-                            }`}
-                          >
-                            <option value="قيد التجهيز">قيد التجهيز</option>
-                            <option value="قيد المراجعة">قيد المراجعة</option>
-                            <option value="تم الشحن">تم الشحن</option>
-                            <option value="تم التوصيل">تم التوصيل</option>
-                            <option value="ملغي">ملغي</option>
-                          </select>
-                        </td>
-                        <td className="p-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => openOrderWhatsApp(ord)}
-                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 mx-auto transition-all shadow-2xs hover:scale-105 active:scale-95"
-                            title="إرسال رسالة واتساب للعميل"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            <span>واتساب</span>
-                          </button>
-                        </td>
-                        <td className="p-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedOrder(ord)}
-                            className="p-2 text-slate-500 hover:text-brand-600 rounded-xl hover:bg-pink-50 transition-colors"
-                            title="عرض أصناف وتطريزات الطلب"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                            {ord.customer?.paymentReference && (
+                              <span className="block text-[10px] font-mono font-bold text-brand-600 truncate max-w-[140px]" title={ord.customer.paymentReference}>
+                                مرجع: {ord.customer.paymentReference}
+                              </span>
+                            )}
+                            {ord.customer?.paymentReceiptImage && (
+                              <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                <ImageIcon className="w-2.5 h-2.5" />
+                                <span>مرفق إشعار</span>
+                              </span>
+                            )}
+                            {ord.shippingPendingApproval && !ord.shippingApprovedByAdmin ? (
+                              <span className="inline-block mt-1 text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
+                                بانتظار تحديد التوصيل
+                              </span>
+                            ) : (
+                              <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700">
+                                التوصيل: {ord.shippingCost === 0 ? 'مجاني' : `${ord.shippingCost ?? 0} ر.س`}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4">
+                            <select
+                              value={statusMeta.value}
+                              onChange={(e) => {
+                                if (typeof onUpdateOrderStatus === 'function') {
+                                  onUpdateOrderStatus(ord.id, e.target.value);
+                                }
+                              }}
+                              className={`rounded-xl p-1.5 text-xs font-bold outline-none border cursor-pointer ${statusMeta.selectClass}`}
+                            >
+                              {ORDER_STATUS_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="p-4 text-center">
+                            {archived ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>مؤرشف • منتهي</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (typeof onArchiveOrder === 'function') {
+                                    onArchiveOrder(ord.id);
+                                  } else if (typeof onUpdateOrderStatus === 'function') {
+                                    onUpdateOrderStatus(ord.id, 'منتهية', { archive: true });
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bold transition-all cursor-pointer active:scale-95"
+                                title="إنهاء الطلب وترحيله إلى الأرشيف بدون حذف"
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                                <span>إنهاء وأرشفة</span>
+                              </button>
+                            )}
+                          </td>
+                          <td className="p-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => openOrderWhatsApp(ord)}
+                              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 mx-auto transition-all shadow-2xs hover:scale-105 active:scale-95"
+                              title="إرسال رسالة واتساب للعميل"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>واتساب</span>
+                            </button>
+                          </td>
+                          <td className="p-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrder(ord)}
+                              className="p-2 text-slate-500 hover:text-brand-600 rounded-xl hover:bg-pink-50 transition-colors cursor-pointer"
+                              title="عرض أصناف وتطريزات الطلب"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -2477,7 +2851,7 @@ export default function AdminPanel({
                         <div className="rounded-2xl overflow-hidden border" style={{ backgroundColor: settingsForm.storeBgColor, borderColor: settingsForm.borderColor }}>
                           <div className="px-3 py-2 flex items-center justify-between text-[11px] font-black" style={{ background: `linear-gradient(to right, ${settingsForm.headerBgColor}, ${settingsForm.secondaryColor}, ${settingsForm.headerBgColor})`, color: settingsForm.headerTextColor }}>
                             <span>☰ القائمة</span>
-                            <span>{settingsForm.storeName || 'الملاك الصغير'}</span>
+                            <span>{settingsForm.storeName || 'شركة تجهيز المواليد'}</span>
                             <span>🛒 2</span>
                           </div>
                           <div className="px-2 py-1 text-[10px] font-bold text-center" style={{ backgroundColor: settingsForm.announcementBgColor, color: settingsForm.announcementTextColor }}>
@@ -2546,7 +2920,7 @@ export default function AdminPanel({
                           </div>
                           <div className="rounded-2xl p-3.5 text-white space-y-3 border border-slate-700" style={{ backgroundColor: settingsForm.storyModalBgColor }}>
                             <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-black text-white">الملاك الصغير</span>
+                              <span className="text-[10px] font-black text-white">شركة تجهيز المواليد</span>
                               <span className="text-[9px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: settingsForm.storyBadgeBgColor, color: settingsForm.storyBadgeTextColor }}>Story</span>
                             </div>
                             <div className="text-center space-y-1 py-2">
@@ -3404,6 +3778,342 @@ export default function AdminPanel({
               </button>
             </div>
           </form>
+
+          {/* Payment Methods & Custom Fields Configuration */}
+          {(() => {
+            const paymentCfgMap = resolvePaymentMethodsConfig(settingsForm.paymentMethodsConfig);
+            const allMethodsList = getAllPaymentMethods(paymentCfgMap);
+            const selectedMethodMeta = allMethodsList.find((m) => m.id === activePaymentConfigMethod) || allMethodsList[0];
+            const selectedMethodCfg = paymentCfgMap[selectedMethodMeta.id] || { enabled: true, fields: [] };
+            const methodFields = Array.isArray(selectedMethodCfg.fields) ? selectedMethodCfg.fields : [];
+
+            return (
+              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                      <CreditCard className="w-5 h-5 text-[#DF7E93]" />
+                      <span>إعدادات وسائل الدفع السعودية والمخصصة</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">
+                      فعّل أي وسيلة دفع في المملكة أو أضف وسيلة دفع جديدة بالكامل، وحدّد حتى {MAX_PAYMENT_FIELDS} حقلاً لكل وسيلة (للقراءة فقط، للكتابة، أو لإرفاق صورة).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSavePaymentMethodsConfig}
+                    className="bg-[#DF7E93] hover:bg-[#D46B82] text-white font-bold px-6 py-2.5 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-pink-200/50 transition-all hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>حفظ إعدادات الدفع</span>
+                  </button>
+                </div>
+
+                {/* Add Any New Custom Payment Method Bar */}
+                <div className="bg-pink-50/50 border border-pink-200/70 rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={newPaymentMethodName}
+                    onChange={(e) => setNewPaymentMethodName(e.target.value)}
+                    placeholder="أضف وسيلة دفع جديدة (مثال: مصرف الراجحي، البنك الأهلي، PayPal...)"
+                    className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-brand-500"
+                  />
+                  <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0">
+                    <Upload className="w-3.5 h-3.5 text-[#DF7E93]" />
+                    <span>{newPaymentMethodLogo ? 'تم اختيار الشعار ✓' : 'شعار (اختياري)'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+                          showToast('حجم الشعار كبير جداً (الحد الأقصى 5 ميجابايت)');
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          if (typeof reader.result === 'string') setNewPaymentMethodLogo(reader.result);
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddCustomPaymentMethod}
+                    className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة وسيلة دفع</span>
+                  </button>
+                </div>
+
+                {/* Payment Method Selector Pills with Official SVG Logos */}
+                <div className="flex flex-wrap gap-2">
+                  {allMethodsList.map((m) => {
+                    const isActive = selectedMethodMeta.id === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setActivePaymentConfigMethod(m.id)}
+                        className={`px-3 py-2 rounded-2xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-pink-50 text-slate-900 border-[#DF7E93] ring-2 ring-pink-200/70 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        } ${m.enabled === false ? 'opacity-65' : ''}`}
+                      >
+                        <PaymentMethodLogo methodId={m.id} logoUrl={m.logoUrl} size="sm" />
+                        <span>{m.label}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-black bg-slate-100 text-slate-600">
+                          {m.fields?.length || 0}
+                        </span>
+                        {m.enabled === false && (
+                          <span className="text-[9px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full">موقفة</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Payment Method Editor */}
+                <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                    <div className="flex items-center gap-2.5">
+                      <PaymentMethodLogo methodId={selectedMethodMeta.id} logoUrl={selectedMethodMeta.logoUrl} />
+                      <div>
+                        <h4 className="text-sm font-black text-slate-900">تخصيص وسيلة: {selectedMethodMeta.label}</h4>
+                        <p className="text-[11px] text-slate-500">
+                          عدد الحقول المضافة: <strong className="text-slate-800">{methodFields.length}</strong> / {MAX_PAYMENT_FIELDS}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-[11px] font-bold flex items-center gap-1.5">
+                        <Upload className="w-3.5 h-3.5 text-[#DF7E93]" />
+                        <span>تغيير الشعار</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+                              showToast('حجم الشعار كبير جداً (الحد الأقصى 5 ميجابايت)');
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onloadend = () => {
+                              if (typeof reader.result === 'string') {
+                                updatePaymentMethodEntry(selectedMethodMeta.id, { logoUrl: reader.result });
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                      </label>
+                      {selectedMethodCfg.logoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => updatePaymentMethodEntry(selectedMethodMeta.id, { logoUrl: '' })}
+                          className="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-600 hover:text-rose-600 cursor-pointer"
+                        >
+                          الشعار الافتراضي
+                        </button>
+                      )}
+                      <label className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedMethodCfg.enabled !== false}
+                          onChange={(e) => updatePaymentMethodEntry(selectedMethodMeta.id, { enabled: e.target.checked })}
+                          className="accent-[#DF7E93] w-4 h-4"
+                        />
+                        <span className="text-xs font-bold text-slate-800">
+                          {selectedMethodCfg.enabled !== false ? 'مفعّلة للعملاء' : 'موقفة حالياً'}
+                        </span>
+                      </label>
+                      {selectedMethodMeta.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustomPaymentMethod(selectedMethodMeta.id)}
+                          className="p-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          title="حذف هذه الوسيلة المخصصة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Quick Add Field Buttons */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={methodFields.length >= MAX_PAYMENT_FIELDS}
+                      onClick={() => handleAddPaymentField(selectedMethodMeta.id, 'readonly')}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      <span>+ حقل للقراءة فقط (رقم حساب)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={methodFields.length >= MAX_PAYMENT_FIELDS}
+                      onClick={() => handleAddPaymentField(selectedMethodMeta.id, 'text')}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-[#DF7E93] text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ حقل كتابة (الرقم المرجعي)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={methodFields.length >= MAX_PAYMENT_FIELDS}
+                      onClick={() => handleAddPaymentField(selectedMethodMeta.id, 'image')}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>+ حقل صورة (إشعار التحويل)</span>
+                    </button>
+                  </div>
+
+                  {/* Fields List */}
+                  {methodFields.length === 0 ? (
+                    <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs text-slate-500 font-bold">
+                      لا توجد حقول إضافية لهذه الوسيلة حالياً — عند اختيارها لن تظهر أي خانات إضافية أسفلها.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {methodFields.map((field, fIdx) => (
+                        <div key={field.id} className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-2xs">
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                            <span className="text-[11px] font-black text-slate-700">
+                              الخانة #{fIdx + 1}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={fIdx === 0}
+                                onClick={() => handleMovePaymentField(selectedMethodMeta.id, fIdx, -1)}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 cursor-pointer"
+                                title="تحريك للأعلى"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={fIdx === methodFields.length - 1}
+                                onClick={() => handleMovePaymentField(selectedMethodMeta.id, fIdx, 1)}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 cursor-pointer"
+                                title="تحريك للأسفل"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePaymentField(selectedMethodMeta.id, fIdx)}
+                                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                title="حذف الخانة"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <label className="block font-bold text-slate-700 mb-1">عنوان الخانة</label>
+                              <input
+                                type="text"
+                                maxLength={120}
+                                value={field.label || ''}
+                                onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { label: e.target.value })}
+                                placeholder="مثال: رقم الحساب / الرقم المرجعي / صورة الإشعار"
+                                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block font-bold text-slate-700 mb-1">نوع الخانة</label>
+                              <select
+                                value={field.type || 'text'}
+                                onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { type: e.target.value })}
+                                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-500"
+                              >
+                                {PAYMENT_FIELD_TYPES.map((t) => (
+                                  <option key={t.value} value={t.value}>{t.label}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {field.type === 'readonly' && (
+                              <div className="sm:col-span-2">
+                                <label className="block font-bold text-slate-700 mb-1">
+                                  القيمة الثابتة المعروضة للعميل (للقراءة فقط — لا يستطيع العميل تعديلها)
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={300}
+                                  value={field.value || ''}
+                                  onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { value: e.target.value })}
+                                  placeholder="مثال: SA00 0000 0000 0000 0000 0000 — مصرف الراجحي"
+                                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-mono font-bold outline-none focus:border-brand-500"
+                                />
+                              </div>
+                            )}
+
+                            {field.type === 'text' && (
+                              <>
+                                <div>
+                                  <label className="block font-bold text-slate-700 mb-1">النص التوضيحي داخل الخانة</label>
+                                  <input
+                                    type="text"
+                                    maxLength={140}
+                                    value={field.placeholder || ''}
+                                    onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { placeholder: e.target.value })}
+                                    placeholder="مثال: أدخل الرقم المرجعي بعد التحويل..."
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs outline-none focus:border-brand-500"
+                                  />
+                                </div>
+                                <div className="flex items-end">
+                                  <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 w-full cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(field.required)}
+                                      onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { required: e.target.checked })}
+                                      className="accent-[#DF7E93] w-4 h-4"
+                                    />
+                                    <span className="text-xs font-bold text-slate-700">حقل إلزامي قبل تأكيد الطلب</span>
+                                  </label>
+                                </div>
+                              </>
+                            )}
+
+                            {field.type === 'image' && (
+                              <div className="sm:col-span-2">
+                                <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer w-fit">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(field.required)}
+                                    onChange={(e) => handleUpdatePaymentField(selectedMethodMeta.id, fIdx, { required: e.target.checked })}
+                                    className="accent-[#DF7E93] w-4 h-4"
+                                  />
+                                  <span className="text-xs font-bold text-slate-700">إرفاق الصورة إلزامي قبل تأكيد الطلب</span>
+                                </label>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -3585,7 +4295,7 @@ export default function AdminPanel({
               <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 text-[11px] text-slate-600 space-y-1 leading-relaxed">
                 <p className="font-bold text-slate-800">كيف تحصل على كلمة مرور التطبيقات (App Password) مجاناً من Google؟</p>
                 <p>1. افتح حساب Google ← الأمان (Security) ← فعّل «التحقق بخطوتين» (2-Step Verification).</p>
-                <p>2. ادخل إلى «كلمات مرور التطبيقات» (App passwords) ← أنشئ كلمة جديدة باسم «الملاك الصغير» ← انسخ الكود المكون من 16 حرفاً والصقه أدناه.</p>
+                <p>2. ادخل إلى «كلمات مرور التطبيقات» (App passwords) ← أنشئ كلمة جديدة باسم «شركة تجهيز المواليد» ← انسخ الكود المكون من 16 حرفاً والصقه أدناه.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -4387,44 +5097,40 @@ export default function AdminPanel({
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 1: ADD / EDIT PRODUCT MODAL */}
+      {/* PAGE 1: ADD / EDIT PRODUCT FULL VIEW */}
       {/* ======================================================== */}
-      {isProductModalOpen && (
+      {isProductModalOpen && createPortal(
         <div 
           ref={productModalContainerRef}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6"
+          className="fixed inset-0 z-[9990] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-3xl min-h-screen sm:min-h-0 sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-6 my-0 sm:my-3 transition-all">
-            
-            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm pb-4 pt-1 border-b border-slate-100 flex justify-between items-center">
-              <div className="flex items-center gap-3">
+          {/* Full-Page Sticky Header */}
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={handleCloseProductModal}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
                   title="العودة"
                 >
                   <ArrowRight className="w-4 h-4" />
                   <span>رجوع</span>
                 </button>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
                     {editingProduct ? `تعديل المنتج: ${editingProduct.name}` : 'صفحة إضافة منتج جديد'}
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">أدخل تفاصيل المنتج وارفع عدة صور وحدد الخصائص والخيارات.</p>
+                  <p className="text-[11px] text-slate-400 truncate">أدخل تفاصيل المنتج وارفع عدة صور وحدد الخصائص والخيارات.</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleCloseProductModal}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-6">
 
             {productFormError && (
               <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold">
@@ -5479,7 +6185,7 @@ export default function AdminPanel({
                   onClick={handleCloseProductModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
                 >
-                  إلغاء
+                  رجوع
                 </button>
                 <button
                   type="submit"
@@ -5490,45 +6196,44 @@ export default function AdminPanel({
               </div>
 
             </form>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 2: ADD / EDIT CATEGORY MODAL */}
+      {/* PAGE 2: ADD / EDIT CATEGORY FULL VIEW */}
       {/* ======================================================== */}
-      {isCategoryModalOpen && (
+      {isCategoryModalOpen && createPortal(
         <div 
           ref={categoryModalContainerRef}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6"
+          className="fixed inset-0 z-[9990] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-xl min-h-screen sm:min-h-0 sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-5 my-0 sm:my-3 transition-all">
-            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm pb-4 pt-1 border-b border-slate-100 flex justify-between items-center">
-              <div className="flex items-center gap-3">
+          {/* Full-Page Sticky Header */}
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={handleCloseCategoryModal}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
                   title="العودة"
                 >
                   <ArrowRight className="w-4 h-4" />
                   <span>رجوع</span>
                 </button>
-                <h3 className="text-lg font-black text-slate-900">
+                <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
                   {editingCategory ? `تعديل قسم: ${editingCategory.name}` : 'صفحة إضافة قسم جديد'}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={handleCloseCategoryModal}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-5">
 
             {categoryFormError && (
               <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-center gap-2 text-rose-700 text-xs font-bold">
@@ -5560,6 +6265,18 @@ export default function AdminPanel({
                   placeholder="مثال: استقبال"
                   value={categoryStoryName}
                   onChange={(e) => setCategoryStoryName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">العبارة المميزة أعلى عنوان القسم (شارة ✨)</label>
+                <input
+                  type="text"
+                  maxLength={140}
+                  placeholder="مثال: كل غرزة تحكي قصة حب باسم صغيرك"
+                  value={categoryTagline}
+                  onChange={(e) => setCategoryTagline(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 outline-none focus:border-brand-500 text-xs font-bold"
                 />
               </div>
@@ -5620,7 +6337,7 @@ export default function AdminPanel({
                   onClick={handleCloseCategoryModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold cursor-pointer"
                 >
-                  إلغاء
+                  رجوع
                 </button>
                 <button
                   type="submit"
@@ -5630,83 +6347,126 @@ export default function AdminPanel({
                 </button>
               </div>
             </form>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 3: ORDER DETAILS MODAL */}
+      {/* PAGE 3: ORDER DETAILS FULL VIEW */}
       {/* ======================================================== */}
-      {selectedOrder && (
+      {selectedOrder && createPortal(
         <div 
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6"
+          className="fixed inset-0 z-[9990] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-2xl min-h-screen sm:min-h-0 sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-5 my-0 sm:my-3 transition-all">
-            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm pb-4 pt-1 border-b border-slate-100 flex justify-between items-center">
-              <div className="flex items-center gap-3">
+          {/* Full-Page Sticky Header */}
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
                   title="العودة"
                 >
                   <ArrowRight className="w-4 h-4" />
                   <span>رجوع</span>
                 </button>
-                <div>
-                  <h3 className="text-lg font-black text-slate-900">تفاصيل الطلب: {selectedOrder.id}</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">تاريخ الطلب: {selectedOrder.date || 'اليوم'}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">تفاصيل الطلب: {selectedOrder.id}</h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">تاريخ الطلب: {selectedOrder.date || 'اليوم'}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedOrder(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-8 space-y-5">
 
             {/* Customer Details Box */}
             <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1.5 text-xs">
               <p><strong className="text-slate-900">العميل:</strong> {selectedOrder.customer?.name || 'غير معروف'}</p>
               <p><strong className="text-slate-900">الهاتف:</strong> <span dir="ltr">{selectedOrder.customer?.phone || 'غير مسجل'}</span></p>
               <p><strong className="text-slate-900">العنوان:</strong> {selectedOrder.customer?.city || ''} - {selectedOrder.customer?.address || ''}</p>
-              <p><strong className="text-slate-900">طريقة الدفع:</strong> {selectedOrder.customer?.paymentMethod || 'الدفع عند الاستلام'}</p>
+              <p><strong className="text-slate-900">طريقة الدفع:</strong> {getPaymentMethodLabel(selectedOrder.customer?.paymentMethod, settingsForm.paymentMethodsConfig)}</p>
+              {selectedOrder.customer?.paymentReference && (
+                <p>
+                  <strong className="text-slate-900">الرقم المرجعي:</strong>{' '}
+                  <span className="font-mono font-bold text-brand-700">{selectedOrder.customer.paymentReference}</span>
+                </p>
+              )}
+              {Array.isArray(selectedOrder.customer?.paymentDetails) && selectedOrder.customer.paymentDetails.length > 0 && (
+                <div className="pt-2 mt-2 border-t border-slate-200 space-y-2">
+                  <p className="font-black text-slate-800 text-[11px]">تفاصيل ومرفقات الدفع المرسلة:</p>
+                  {selectedOrder.customer.paymentDetails.map((detail, dIdx) => (
+                    <div key={detail.id || dIdx} className="bg-white border border-slate-200 rounded-xl p-2.5">
+                      <span className="text-[11px] font-bold text-slate-600 block mb-1">{detail.label}:</span>
+                      {detail.type === 'image' ? (
+                        <a href={sanitizeUrl(detail.value, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                          <img
+                            src={sanitizeUrl(detail.value, DEFAULT_IMAGE)}
+                            alt={detail.label}
+                            className="max-h-48 rounded-xl border border-slate-200 object-contain hover:opacity-90 transition-opacity"
+                          />
+                        </a>
+                      ) : (
+                        <span className="font-mono font-bold text-slate-900 text-xs break-all">{detail.value}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(!selectedOrder.customer?.paymentDetails || selectedOrder.customer.paymentDetails.length === 0) && selectedOrder.customer?.paymentReceiptImage && (
+                <div className="pt-2 mt-2 border-t border-slate-200">
+                  <span className="font-bold text-slate-800 block mb-1">صورة إشعار التحويل:</span>
+                  <a href={sanitizeUrl(selectedOrder.customer.paymentReceiptImage, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                    <img
+                      src={sanitizeUrl(selectedOrder.customer.paymentReceiptImage, DEFAULT_IMAGE)}
+                      alt="إشعار التحويل"
+                      className="max-h-48 rounded-xl border border-slate-200 object-contain"
+                    />
+                  </a>
+                </div>
+              )}
             </div>
 
             {/* Order Items List */}
             <div className="space-y-3">
               <h4 className="font-bold text-slate-800 text-xs">الأصناف والتطريز المطلوب ({selectedOrder.items?.length || 0}):</h4>
               <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {(Array.isArray(selectedOrder.items) ? selectedOrder.items : []).map((item, idx) => (
-                  <div key={idx} className="p-3 bg-white rounded-2xl border border-slate-200 flex items-center gap-3">
-                    <img 
-                      src={sanitizeUrl(item.image, DEFAULT_IMAGE)} 
-                      alt={item.name || 'منتج'} 
-                      className="w-12 h-12 rounded-xl object-cover shrink-0" 
-                    />
-                    <div className="flex-1 text-xs">
-                      <p className="font-bold text-slate-900">{item.name}</p>
-                      <div className="flex flex-wrap gap-1 mt-1 text-[11px] text-slate-600">
-                        {item.selectedSize && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">المقاس: {item.selectedSize}</span>}
-                        {item.selectedColor && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">اللون: {item.selectedColor}</span>}
-                        {item.customBabyName && (
-                          <span className="bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded font-black">
-                            تطريز اسم: "{item.customBabyName}"
-                          </span>
-                        )}
+                {(Array.isArray(selectedOrder.items) ? selectedOrder.items : []).map((item, idx) => {
+                  const sizeVal = item.selectedSize || item.size;
+                  const colorVal = item.selectedColor || item.color;
+                  const embroideryVal = item.customBabyName || item.embroideryName;
+                  return (
+                    <div key={idx} className="p-3 bg-white rounded-2xl border border-slate-200 flex items-center gap-3">
+                      <img 
+                        src={sanitizeUrl(item.image, DEFAULT_IMAGE)} 
+                        alt={item.name || 'منتج'} 
+                        className="w-12 h-12 rounded-xl object-cover shrink-0" 
+                      />
+                      <div className="flex-1 text-xs">
+                        <p className="font-bold text-slate-900">{item.name}</p>
+                        <div className="flex flex-wrap gap-1 mt-1 text-[11px] text-slate-600">
+                          {sizeVal && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">المقاس: {sizeVal}</span>}
+                          {colorVal && <span className="bg-slate-100 px-1.5 py-0.2 rounded font-bold">اللون: {colorVal}</span>}
+                          {embroideryVal && (
+                            <span className="bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded font-black">
+                              تطريز اسم: "{embroideryVal}"
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-left shrink-0">
+                        <span className="font-bold text-slate-900 text-xs">{item.price} ر.س</span>
+                        <span className="block text-[10px] text-slate-400">الكمية: {item.quantity || 1}</span>
                       </div>
                     </div>
-                    <div className="text-left shrink-0">
-                      <span className="font-bold text-slate-900 text-xs">{item.price} ر.س</span>
-                      <span className="block text-[10px] text-slate-400">الكمية: {item.quantity || 1}</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -5755,8 +6515,10 @@ export default function AdminPanel({
                   type="button"
                   onClick={async () => {
                     const cleanFee = Math.max(0, Math.round(Number(orderShippingFeeInput) || 0));
+                    const currentMeta = getOrderStatusMeta(selectedOrder.status);
+                    const targetStatus = currentMeta.isPending ? 'جاري المعالجة' : currentMeta.value;
                     if (typeof onUpdateOrderStatus === 'function') {
-                      await onUpdateOrderStatus(selectedOrder.id, 'قيد التجهيز', {
+                      await onUpdateOrderStatus(selectedOrder.id, targetStatus, {
                         shippingCost: cleanFee,
                         approveShipping: true
                       });
@@ -5767,7 +6529,7 @@ export default function AdminPanel({
                       prev
                         ? {
                             ...prev,
-                            status: 'قيد التجهيز',
+                            status: targetStatus,
                             shippingCost: cleanFee,
                             shippingApprovedByAdmin: true,
                             shippingPendingApproval: false,
@@ -5781,6 +6543,40 @@ export default function AdminPanel({
                   <Check className="w-4 h-4" />
                   <span>موافقة وتأكيد مبلغ التوصيل</span>
                 </button>
+              </div>
+
+              {/* Status Sync & Archive Action inside Order Details */}
+              <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                <select
+                  value={getOrderStatusMeta(selectedOrder.status).value}
+                  onChange={async (e) => {
+                    const nextStatus = e.target.value;
+                    if (typeof onUpdateOrderStatus === 'function') {
+                      await onUpdateOrderStatus(selectedOrder.id, nextStatus);
+                    }
+                  }}
+                  className={`flex-1 min-w-[150px] rounded-xl px-3 py-2 text-xs font-bold outline-none border cursor-pointer ${getOrderStatusMeta(selectedOrder.status).selectClass}`}
+                >
+                  {ORDER_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+                {!isOrderArchived(selectedOrder) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (typeof onArchiveOrder === 'function') {
+                        await onArchiveOrder(selectedOrder.id);
+                      } else if (typeof onUpdateOrderStatus === 'function') {
+                        await onUpdateOrderStatus(selectedOrder.id, 'منتهية', { archive: true });
+                      }
+                    }}
+                    className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Archive className="w-4 h-4" />
+                    <span>إنهاء وأرشفة</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -5797,53 +6593,73 @@ export default function AdminPanel({
               <button
                 type="button"
                 onClick={() => setSelectedOrder(null)}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-5 py-2.5 rounded-xl text-xs"
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-5 py-2.5 rounded-xl text-xs cursor-pointer flex items-center gap-1.5"
               >
-                إغلاق
+                <ArrowRight className="w-3.5 h-3.5" />
+                <span>رجوع</span>
               </button>
             </div>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 4: IN-APP CONFIRMATION DIALOG (Non-blocking) */}
+      {/* PAGE 4: IN-APP CONFIRMATION FULL VIEW */}
       {/* ======================================================== */}
-      {confirmDialog.isOpen && (
+      {confirmDialog.isOpen && createPortal(
         <div 
           role="alertdialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-[9999] bg-slate-50 overflow-y-auto flex flex-col"
         >
-          <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-100 space-y-4 text-center">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-black text-slate-900">{confirmDialog.title}</h3>
-            <p className="text-xs text-slate-500 leading-relaxed">{confirmDialog.message}</p>
-            <div className="flex items-center justify-center gap-2 pt-2">
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+            <div className="max-w-xl mx-auto flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer"
               >
-                إلغاء
+                <ArrowRight className="w-4 h-4" />
+                <span>رجوع</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (typeof confirmDialog.onConfirm === 'function') {
-                    confirmDialog.onConfirm();
-                  }
-                  setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
-                }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition-colors"
-              >
-                تأكيد الحذف
-              </button>
+              <h3 className="text-sm sm:text-base font-black text-slate-900">{confirmDialog.title}</h3>
+            </div>
+          </header>
+
+          <div className="flex-1 w-full max-w-xl mx-auto px-4 py-10">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-5 text-center">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                <AlertTriangle className="w-7 h-7" />
+              </div>
+              <h3 className="text-lg font-black text-slate-900">{confirmDialog.title}</h3>
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">{confirmDialog.message}</p>
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
+                  className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  رجوع وإلغاء
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof confirmDialog.onConfirm === 'function') {
+                      confirmDialog.onConfirm();
+                    }
+                    setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+                  }}
+                  className="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition-colors cursor-pointer"
+                >
+                  تأكيد الحذف
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ======================================================== */}
@@ -5882,6 +6698,19 @@ export default function AdminPanel({
             showToast(`تمت إضافة المستخدم الجديد (${userData.name}) بنجاح!`);
           }
         }}
+      />
+
+      {/* ======================================================== */}
+      {/* MODAL 7: MONTHLY OUTGOING ITEMS PRINTABLE REPORT */}
+      {/* ======================================================== */}
+      <OrdersMonthlyReportModal
+        isOpen={isOrdersReportModalOpen}
+        onClose={() => setIsOrdersReportModalOpen(false)}
+        orders={safeOrders}
+        products={safeProducts}
+        categories={safeCategories}
+        users={safeUsers}
+        storeSettings={settingsForm}
       />
 
     </div>

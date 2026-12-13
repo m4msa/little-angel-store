@@ -4,6 +4,11 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { DEFAULT_THEME_COLORS } from '../src/utils/themeColors.js';
 import { initialProducts, initialCategories } from '../src/data/mockProducts.js';
+import {
+  normalizePhoneDigits as sharedNormalizePhoneDigits,
+  normalizeOrderStatus,
+  isOrderArchived
+} from '../src/utils/orderStatuses.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,14 +71,7 @@ export function sanitizeUser(user) {
 /**
  * Normalize Saudi / international phone numbers to digits for exact comparison.
  */
-export function normalizePhoneDigits(raw) {
-  const digits = String(raw || '').replace(/[^0-9]/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('00966')) return '0' + digits.slice(5);
-  if (digits.startsWith('966') && digits.length >= 12) return '0' + digits.slice(3);
-  if (digits.startsWith('5') && digits.length === 9) return '0' + digits;
-  return digits;
-}
+export const normalizePhoneDigits = sharedNormalizePhoneDigits;
 
 const DEFAULT_USERS = [
   {
@@ -199,14 +197,14 @@ const DEFAULT_USERS = [
 ];
 
 const DEFAULT_SETTINGS = {
-  storeName: 'الملاك الصغير',
-  storeSubtitle: 'Little Angel Store',
+  storeName: 'شركة تجهيز المواليد',
+  storeSubtitle: 'شركة تجهيز المواليد',
   storeSlogan: 'عالم الأناقة والفخامة لمولودك الصغير',
-  storeDescription: 'متجر سعودي رائد متخصص في أرقى مستلزمات واستقبال المواليد والتطريز الفاخر بالاسم حسب الطلب.',
+  storeDescription: 'شركة تجهيز المواليد بالدمام لتجهيز واستقبال المواليد، تفصيل وتطريز الأسماء، ديكورات مواليد ومداخل نحت وأسماء 3D، سرائر نكستومي وعربيات طيّارة وجلاسات وملابس أطفال مع شحن لجميع مناطق المملكة ومدن الخليج.',
   whatsappNumber: '967775302137',
   displayPhoneNumber: '+967 775 302 137',
-  instagramUrl: 'https://instagram.com',
-  tiktokUrl: 'https://tiktok.com',
+  instagramUrl: 'https://www.instagram.com/almalakalsageer',
+  tiktokUrl: 'https://www.tiktok.com/@wiq7',
   snapchatUrl: 'https://snapchat.com',
   brandColor: '#DF7E93',
   brandColorHover: '#d06a80',
@@ -230,8 +228,8 @@ const DEFAULT_SETTINGS = {
 export const DEFAULT_REVIEWS = [
   {
     id: 'REV-101',
-    productId: 1,
-    productName: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
+    productId: 12,
+    productName: 'أطقم تطريز مواليد بتفاصيل أنيقة ولمسات فاخرة',
     customerName: 'أم ريان السبيعي',
     customerEmail: 'am.rayan@gmail.com',
     customerPhone: '0559988776',
@@ -243,42 +241,42 @@ export const DEFAULT_REVIEWS = [
   },
   {
     id: 'REV-102',
-    productId: 2,
-    productName: 'طقم استقبال لؤلؤي دانتيل ناعم مع تطريز الاسم بالخيط الذهبي',
+    productId: 1,
+    productName: 'ديكور استقبال مواليد زهري وتنسيق طاولات حسب الطلب',
     customerName: 'نورة الشمري',
     customerEmail: 'noura.alshammari@gmail.com',
     customerPhone: '0561234890',
     rating: 5,
-    comment: 'الخامة جداً ناعمة ومناسبة للمستشفى، وتطريز الاسم بالخيط الذهبي أعطى فخامة لا توصف. شكراً لكم!',
+    comment: 'ديكور الاستقبال والتنسيق بالورود والأسماء الثري دي أعطى فخامة لا توصف. شكراً لشركة تجهيز المواليد!',
     createdAt: '2026-11-26T18:45:00Z',
     isVisible: true,
     status: 'approved'
   },
   {
     id: 'REV-103',
-    productId: 1,
-    productName: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
+    productId: 76,
+    productName: 'استقبال بديل حجري فاخر بالإضاءة والزهور البيضاء',
     customerName: 'فيصل الحربي',
     customerEmail: 'faisal.harbi99@gmail.com',
     customerPhone: '0505544332',
     rating: 5,
-    comment: 'وصلني في وقت قياسي والهدية نالت إعجاب الأهل كثيراً، التغليف يبيض الوجه وتفاصيل الاسم متقنة للغاية.',
+    comment: 'الاستقبال بالبديل الحجري أكثر من رائع، الإضاءة والزهور والنحت متقنة جداً ونالت إعجاب الجميع.',
     createdAt: '2026-11-27T10:15:00Z',
-    isVisible: false,
-    status: 'pending'
+    isVisible: true,
+    status: 'approved'
   },
   {
     id: 'REV-104',
-    productId: 3,
-    productName: 'مهاد بيبي شتوي ثقيل بطانة صوف تيدي دافئ',
+    productId: 20,
+    productName: 'سرير نكستومي بلمسات خشبية وشبك تهوية ومظلة حماية',
     customerName: 'هند القحطاني',
     customerEmail: 'hend.qahtani@gmail.com',
     customerPhone: '0558877112',
-    rating: 4,
-    comment: 'المهاد دافئ جداً ومريح للطفل في الشتاء.',
+    rating: 5,
+    comment: 'سرير نكستومي عملي جداً وسهل التعديل بجانب السرير والناموسية ممتازة.',
     createdAt: '2026-11-27T11:30:00Z',
-    isVisible: false,
-    status: 'hidden'
+    isVisible: true,
+    status: 'approved'
   }
 ];
 
@@ -289,30 +287,31 @@ const DEFAULT_ORDERS = [
       name: 'سارة عبدالله',
       phone: '0551234567',
       email: 'sarah@gmail.com',
-      city: 'الرياض',
-      address: 'حي الياسمين، شارع أنس بن مالك، فيلا 14'
+      city: 'الدمام',
+      address: 'حي الشاطئ، شارع الخليج، فيلا 14'
     },
     items: [
       {
-        id: 1,
-        name: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)',
-        price: 249,
+        id: 12,
+        name: 'أطقم تطريز مواليد بتفاصيل أنيقة ولمسات فاخرة',
+        image: '/media/posts/tt-000.jpg',
+        price: 350,
         quantity: 1,
-        color: 'بيج كريمي',
+        color: 'أبيض قطني',
         size: '0-3 أشهر',
         hasCustomName: true,
-        embroideryName: 'محمد',
-        threadColor: 'ذهبي ملكي'
+        embroideryName: 'حسن بن بشير',
+        threadColor: 'سماوي'
       }
     ],
-    subtotal: 249,
-    discountAmount: 24.9,
+    subtotal: 350,
+    discountAmount: 35,
     shippingFee: 0,
-    total: 224.1,
+    total: 315,
     paymentMethod: 'apple_pay',
-    status: 'processing',
+    status: 'جاري المعالجة',
     createdAt: '2026-11-24T18:30:00Z',
-    notes: 'تغليف هدية فاخر مع كرت مباركة'
+    notes: 'تغليف هدية فاخر مع تطريز الاسم'
   }
 ];
 
@@ -528,41 +527,70 @@ export function reorderCategories(orderedIds) {
 }
 
 // ---------------- ORDERS ----------------
+function formatOrderRecord(order) {
+  if (!order || typeof order !== 'object') return order;
+  const normalizedStatus = normalizeOrderStatus(order.status);
+  const archived = isOrderArchived({ ...order, status: normalizedStatus });
+  return {
+    ...order,
+    status: normalizedStatus,
+    isArchived: archived
+  };
+}
+
 export function getOrders() {
   const db = loadDb();
-  return db.orders || [];
+  return (db.orders || []).map(formatOrderRecord);
 }
 
 export function getOrderById(id) {
   const db = loadDb();
-  return db.orders.find(o => o.id === id) || null;
+  const found = (db.orders || []).find(o => o.id === id) || null;
+  return found ? formatOrderRecord(found) : null;
 }
 
 export function addOrder(orderData) {
   const db = loadDb();
   const orderId = orderData.id || `ORD-${Date.now().toString().slice(-6)}`;
+  const normalizedStatus = normalizeOrderStatus(orderData.status || 'قيد الانتظار');
   const newOrder = {
     ...orderData,
     id: orderId,
-    status: orderData.status || 'pending',
+    status: normalizedStatus,
+    isArchived: isOrderArchived({ ...orderData, status: normalizedStatus }),
     createdAt: orderData.createdAt || new Date().toISOString()
   };
-  db.orders = [newOrder, ...db.orders];
-  saveDb(db);
-  return newOrder;
+  db.orders = [newOrder, ...(db.orders || [])];
+  saveDbImmediate(db);
+  return formatOrderRecord(newOrder);
 }
 
 export function updateOrderStatus(id, status, extra = {}) {
   const db = loadDb();
-  const index = db.orders.findIndex(o => o.id === id);
+  const index = (db.orders || []).findIndex(o => o.id === id);
   if (index === -1) return null;
 
   const current = db.orders[index];
+  const nowIso = new Date().toISOString();
+  const normalizedStatus = status !== undefined && status !== null && String(status).trim()
+    ? normalizeOrderStatus(status)
+    : undefined;
+
   const nextOrder = {
     ...current,
-    ...(status ? { status } : {}),
-    updatedAt: new Date().toISOString()
+    updatedAt: nowIso
   };
+
+  if (extra.archive === true || normalizedStatus === 'منتهية') {
+    nextOrder.status = 'منتهية';
+    nextOrder.isArchived = true;
+    nextOrder.archivedAt = current.archivedAt || nowIso;
+    nextOrder.completedAt = current.completedAt || nowIso;
+  } else if (normalizedStatus !== undefined) {
+    nextOrder.status = normalizedStatus;
+    nextOrder.isArchived = false;
+    delete nextOrder.archivedAt;
+  }
 
   if (extra.shippingCost !== undefined && extra.shippingCost !== null && !Number.isNaN(Number(extra.shippingCost))) {
     const cleanShip = Math.max(0, Math.round(Number(extra.shippingCost)));
@@ -578,18 +606,16 @@ export function updateOrderStatus(id, status, extra = {}) {
   }
 
   db.orders[index] = nextOrder;
-  saveDb(db);
-  return db.orders[index];
+  saveDbImmediate(db);
+  return formatOrderRecord(db.orders[index]);
 }
 
-export function deleteOrder(id) {
-  const db = loadDb();
-  const initialLen = db.orders.length;
-  db.orders = db.orders.filter(o => o.id !== id);
-  if (db.orders.length !== initialLen) {
-    saveDb(db);
-    return true;
-  }
+export function archiveOrder(id) {
+  return updateOrderStatus(id, 'منتهية', { archive: true });
+}
+
+export function deleteOrder() {
+  // Orders are permanently preserved and never deleted (archive instead).
   return false;
 }
 

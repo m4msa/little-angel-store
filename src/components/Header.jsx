@@ -57,10 +57,10 @@ export default function Header({
             <div 
               onClick={onLogoClick || (() => setIsAdminView(false))}
               className="flex items-center cursor-pointer select-none py-1"
-              title={`الرئيسية - ${storeSettings?.storeName || 'الملاك الصغير'}`}
+              title={`الرئيسية - ${storeSettings?.storeName || 'شركة تجهيز المواليد'}`}
             >
               <span className="font-black text-white text-base sm:text-2xl tracking-tight drop-shadow-sm hover:opacity-95 transition-opacity">
-                {storeSettings?.storeName || 'الملاك الصغير'}
+                {storeSettings?.storeName || 'شركة تجهيز المواليد'}
               </span>
             </div>
           </div>
@@ -69,11 +69,11 @@ export default function Header({
           <div 
             onClick={onLogoClick || (() => setIsAdminView(false))}
             className="flex items-center justify-center cursor-pointer select-none py-1 group shrink-0"
-            title={storeSettings?.storeName || 'الملاك الصغير'}
+            title={storeSettings?.storeName || 'شركة تجهيز المواليد'}
           >
             <img 
               src={storeSettings?.logoUrl || '/logo.png'} 
-              alt={storeSettings?.storeName || 'الملاك الصغير'} 
+              alt={storeSettings?.storeName || 'شركة تجهيز المواليد'} 
               width="170"
               height="80"
               className="h-14 sm:h-18 md:h-20 w-auto max-w-[130px] sm:max-w-[170px] object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-105" 

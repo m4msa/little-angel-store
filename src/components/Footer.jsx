@@ -3,7 +3,7 @@ import { Phone, Mail, MapPin, Instagram, ShieldCheck, MessageCircle, Youtube, Fa
 import { sanitizeUrl } from '../utils/security';
 
 export default function Footer({ storeSettings }) {
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
+  const storeName = storeSettings?.storeName || 'شركة تجهيز المواليد';
   const logoUrl = sanitizeUrl(storeSettings?.logoUrl, '/logo.png') || '/logo.png';
   const description = storeSettings?.storeDescription || 'نوفر أرقى مستلزمات المواليد والأمهات بأعلى جودة وعناية لملاككِ الصغير.';
 

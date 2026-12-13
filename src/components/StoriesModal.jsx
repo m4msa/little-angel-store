@@ -3,43 +3,53 @@ import { X, Sparkles, ArrowLeft } from 'lucide-react';
 
 const defaultStoriesList = [
   {
+    id: 'hospital-sets',
+    title: 'أطقم الاستقبال الملكية',
+    subtitle: 'بكل حب وأناقة ننسّق لكم استقبال مواليد يليق بأجمل لحظات العمر مع ديكورات استقبال بديل حجري وتنسيقات فاخرة',
+    tag: 'استقبال',
+    image: '/media/posts/ig-15.jpg',
+    video: '',
+    actionText: 'تسوقي أطقم الاستقبال',
+    categoryId: 'hospital-sets'
+  },
+  {
     id: 'custom-embroidery',
     title: 'تفصيل حسب الطلب',
-    subtitle: 'أطقم استقبال ومهادات ملكية مع تطريز اسم المولود بأرقى الخيوط الحريرية والذهبية مجاناً',
+    subtitle: 'أطقم تطريز مواليد بتفاصيل أنيقة ولمسات فاخرة، جميع الأسماء الثري دي 3D وأسماء ومداخل النحت حسب الطلب',
     tag: 'تفصيل حسب الطلب',
-    image: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80',
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+    image: '/media/posts/tt-000.jpg',
+    video: '',
     actionText: 'تسوقي تفصيل حسب الطلب',
     categoryId: 'custom-embroidery'
   },
   {
     id: 'strollers-cribs',
     title: 'سرائر وعربات الأطفال',
-    subtitle: 'سرائر أطفال هزازة، عربات مدمجة وسلال موسى مريحة لنوم هادئ وعميق لصغيرك',
+    subtitle: 'سرير نكستومي بلمسات خشبية وناموسية مدمجة، سرائر خشب، عربيات طيّارة بدوران 360 درجة وجلاسات كهربائية',
     tag: 'سرائر وعربات الأطفال',
-    image: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=800&q=80',
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    actionText: 'تسوقي قسم سرائر الأطفال',
+    image: '/media/posts/tt-005.jpg',
+    video: '',
+    actionText: 'تسوقي السرائر والعربيات',
     categoryId: 'strollers-cribs'
   },
   {
     id: 'play-mats',
-    title: 'مفارش اللعب والمهادات',
-    subtitle: 'مهادات قطن موسلين مسامية نقية ومفارش ألعاب تفاعلية تحفز حواس الرضيع',
-    tag: 'مفارش اللعب والمهادات',
-    image: 'https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=800&q=80',
-    video: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    actionText: 'تسوقي مفارش اللعب والمهادات',
+    title: 'مفارش اللعب والبطانيات',
+    subtitle: 'بطانيات مواليد بتطريزات أنيقة ومميزة برسومات المناطيد والغيوم مع إمكانية إضافة اسم المولود حسب الطلب',
+    tag: 'المفارش والبطانيات',
+    image: '/media/posts/tt-012.jpg',
+    video: '',
+    actionText: 'تسوقي البطانيات والمفارش',
     categoryId: 'play-mats'
   },
   {
     id: 'baby-clothes',
-    title: 'ملابس المواليد والأزياء التراثية',
-    subtitle: 'أفارولات قطنية عضوية فائقة النعومة وسديريات نجدية ملكية مطرزة بالاسم',
-    tag: 'ملابس المواليد والأزياء التراثية',
-    image: 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=1200&q=80',
-    video: 'https://vjs.zencdn.net/v/oceans.mp4',
-    actionText: 'تسوقي ملابس المواليد والتراث',
+    title: 'ملابس المواليد والأطقم المطرزة',
+    subtitle: 'أطقم أطفال تركية قطن 100% وأطقم تطريز أولادي وبناتي بتصاميم راقية ولمسات ناعمة',
+    tag: 'ملابس المواليد',
+    image: '/media/posts/tt-048.jpg',
+    video: '',
+    actionText: 'تسوقي ملابس المواليد',
     categoryId: 'baby-clothes'
   }
 ];
@@ -329,7 +339,7 @@ export default function StoriesModal({
             </div>
             <div className="min-w-0">
               <p className="text-white text-xs font-black flex items-center gap-1.5">
-                <span className="truncate">{storeSettings?.storeName || 'الملاك الصغير'}</span>
+                <span className="truncate">{storeSettings?.storeName || 'شركة تجهيز المواليد'}</span>
                 <span className="story-badge text-[10px] bg-[#DF7E93] text-white px-2 py-0.5 rounded-full font-bold shrink-0">Story</span>
               </p>
               <span className="text-[11px] text-pink-200 font-bold block truncate">{currentStory.tag}</span>

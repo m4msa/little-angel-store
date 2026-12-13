@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Check, User, Mail, Phone, MapPin, Lock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, Check, User, Mail, Phone, MapPin, Lock, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
 import { ROLE_PRESETS } from '../utils/permissionRules';
 import { sanitizeString, validateEmail, validatePhone } from '../utils/security';
 
@@ -110,41 +111,52 @@ export default function UserEditModal({
     onClose();
   };
 
-  return (
-    <div 
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6 animate-fadeIn"
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  const pageMarkup = (
+    <div
+      className="fixed inset-0 z-[9995] bg-slate-50 overflow-y-auto flex flex-col"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white w-full max-w-lg min-h-screen sm:min-h-0 sm:rounded-3xl shadow-2xl border border-slate-100 my-0 sm:my-3 overflow-hidden animate-scaleUp">
-        
-        {/* Header */}
-        <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#DF7E93]/20 border border-[#DF7E93]/30 text-[#DF7E93] flex items-center justify-center shrink-0">
+      {/* Full-Page Sticky Top Header */}
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>رجوع</span>
+            </button>
+            <div className="w-10 h-10 rounded-xl bg-[#DF7E93]/15 text-[#8F2338] flex items-center justify-center shrink-0">
               <User className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-black text-white">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
                 {isEditing ? 'تعديل بيانات المستخدم' : 'إضافة مستخدم / موظف جديد'}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-500 truncate">
                 {isEditing ? `تعديل الحساب (${user?.name})` : 'إنشاء حساب موظف أو عميل جديد ومنحه الصلاحيات'}
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
+      </header>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+      <div className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+          {/* Form Body */}
+          <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-4">
           
           {errorMsg && (
             <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
@@ -270,23 +282,25 @@ export default function UserEditModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
+              className="px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              إلغاء
+              رجوع
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-2xl bg-[#DF7E93] hover:bg-[#d46b82] text-white font-bold text-xs shadow-md shadow-pink-200/50 flex items-center gap-2 transition-all active:scale-95"
+              className="px-6 py-2.5 rounded-2xl bg-[#DF7E93] hover:bg-[#d46b82] text-white font-bold text-xs shadow-md shadow-pink-200/50 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>{isEditing ? 'حفظ التعديلات' : 'إضافة المستخدم'}</span>
             </button>
           </div>
 
-        </form>
-
+          </form>
+        </div>
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(pageMarkup, document.body) : pageMarkup;
 }
 

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   ShieldCheck, X, Check, CheckSquare, Square, Layers, 
   Package, DollarSign, Archive, Sparkles, Tag, ShoppingBag, 
   Settings, Users, Info, AlertCircle, Star, Image as ImageIcon,
-  Video, FolderPlus, Edit3, Trash2, Plus, Upload, Eye
+  Video, FolderPlus, Edit3, Trash2, Plus, Upload, Eye, ArrowRight
 } from 'lucide-react';
 import { ROLE_PRESETS, EMPTY_PERMISSIONS } from '../utils/permissionRules';
 
@@ -109,46 +110,66 @@ export default function UserPermissionsModal({
 
   const safeCategories = categories.filter(c => c && c.id !== 'all');
 
-  return (
-    <div 
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex justify-center items-start p-0 sm:p-4 md:p-6 animate-fadeIn"
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  const pageMarkup = (
+    <div
+      className="fixed inset-0 z-[9995] bg-slate-50 overflow-y-auto flex flex-col"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white w-full max-w-4xl min-h-screen sm:min-h-0 sm:rounded-3xl shadow-2xl border border-slate-100 my-0 sm:my-3 flex flex-col overflow-hidden animate-scaleUp">
-        
-        {/* Header */}
-        <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#DF7E93]/20 border border-[#DF7E93]/30 text-[#DF7E93] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-6 h-6" />
+      {/* Full-Page Sticky Top Header */}
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer shrink-0"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>رجوع</span>
+            </button>
+            <div className="w-10 h-10 rounded-xl bg-[#DF7E93]/15 text-[#8F2338] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black text-white">
-                  لوحة تحديد أزرار وصلاحيات الموظف
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm sm:text-base font-black text-slate-900">
+                  لوحة صلاحيات الموظف
                 </h3>
-                <span className="text-[11px] bg-slate-800 text-pink-300 font-mono px-2.5 py-0.5 rounded-lg border border-slate-700 font-bold">
+                <span className="text-[11px] bg-pink-50 text-[#8F2338] font-bold px-2.5 py-0.5 rounded-lg border border-pink-200">
                   {user.name}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {user.email || user.phone} • حدد للمدير كافة الصلاحيات بضغطات أزرار دقيقة ومباشرة
+              <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                {user.email || user.phone} • حدد للموظف كافة الصلاحيات بضغطات أزرار دقيقة ومباشرة
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+            onClick={handleSave}
+            className="px-5 py-2 rounded-xl bg-[#DF7E93] hover:bg-[#d46b82] text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <Check className="w-4 h-4" />
+            <span>حفظ الصلاحيات</span>
           </button>
         </div>
+      </header>
 
-        {/* Scrollable Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 text-slate-800 text-xs">
+      <div className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-7">
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+          {/* Body */}
+          <div className="p-5 sm:p-6 space-y-6 text-slate-800 text-xs">
 
           {/* 1. Quick Role Selection Template */}
           <div className="space-y-2">
@@ -779,7 +800,7 @@ export default function UserPermissionsModal({
               onClick={onClose}
               className="flex-1 sm:flex-initial px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-white transition-colors cursor-pointer"
             >
-              إلغاء
+              رجوع
             </button>
             <button
               type="button"
@@ -792,7 +813,10 @@ export default function UserPermissionsModal({
           </div>
         </div>
 
+        </div>
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(pageMarkup, document.body) : pageMarkup;
 }

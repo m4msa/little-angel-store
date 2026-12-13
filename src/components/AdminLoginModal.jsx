@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Lock, Mail, KeyRound, AlertCircle, ShieldCheck, Eye, EyeOff, ShieldAlert } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, Lock, Mail, KeyRound, AlertCircle, ShieldCheck, Eye, EyeOff, ShieldAlert, ArrowRight } from 'lucide-react';
 import { sanitizeString } from '../utils/security';
 import api from '../services/api';
 
@@ -130,28 +131,29 @@ export default function AdminLoginModal({
 
   const isLockedOut = lockoutRemaining > 0;
 
-  return (
+  const loginPage = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && typeof onClose === 'function') {
-          onClose();
-        }
-      }}
+      className="fixed inset-0 z-[9995] bg-slate-50 overflow-y-auto flex flex-col"
     >
-      <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-100 overflow-hidden relative animate-fadeIn">
-        {/* Close Button */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="إغلاق النافذة"
-          className="absolute top-4 left-4 p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors"
-        >
-          <X className="w-5 h-5" />
-        </button>
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 shadow-2xs shrink-0">
+        <div className="max-w-xl mx-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-all cursor-pointer"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>رجوع للمتجر</span>
+          </button>
+          <h3 className="text-sm sm:text-base font-black text-slate-900">بوابة إدارة المتجر</h3>
+        </div>
+      </header>
+
+      <div className="flex-1 w-full max-w-md mx-auto px-4 py-8 sm:py-14">
+        <div className="bg-white rounded-3xl shadow-xs border border-slate-200/80 overflow-hidden">
 
         <div className="p-6 sm:p-8 space-y-6">
           {/* Header */}
@@ -163,7 +165,7 @@ export default function AdminLoginModal({
               بوابة إدارة المتجر
             </h3>
             <p className="text-xs text-slate-500">
-              تسجيل الدخول مخصص فقط لإدارة متجر الملاك الصغير
+              تسجيل الدخول مخصص فقط لإدارة شركة تجهيز المواليد
             </p>
           </div>
 
@@ -263,6 +265,9 @@ export default function AdminLoginModal({
           </form>
         </div>
       </div>
+      </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(loginPage, document.body) : loginPage;
 }

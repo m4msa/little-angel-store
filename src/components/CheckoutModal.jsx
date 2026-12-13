@@ -11,7 +11,11 @@ import {
   AlertCircle,
   Loader2,
   ArrowRight,
-  ShoppingBag
+  ShoppingBag,
+  ImagePlus,
+  Trash2,
+  Banknote,
+  Lock
 } from 'lucide-react';
 import {
   calculateOrderSummary,
@@ -21,6 +25,12 @@ import {
   generateWhatsAppOrderUrl,
   FALLBACK_IMAGE
 } from '../utils/orderCalculations';
+import {
+  getAllPaymentMethods,
+  resolvePaymentMethodsConfig,
+  getPaymentMethodLabel
+} from '../utils/paymentMethods';
+import PaymentMethodLogo from './PaymentMethodLogo';
 
 const SAUDI_CITIES = [
   'الرياض',
@@ -50,14 +60,21 @@ export default function CheckoutModal({
   storeSettings = {},
   currentUser = null
 }) {
+  const paymentMethodsConfig = resolvePaymentMethodsConfig(storeSettings?.paymentMethodsConfig);
+  const allPaymentMethods = getAllPaymentMethods(paymentMethodsConfig);
+  const enabledPaymentMethods = allPaymentMethods.filter((m) => m.enabled !== false);
+  const defaultPaymentMethodId = enabledPaymentMethods[0]?.id || 'cod';
+
   const [step, setStep] = useState('form'); // 'form' | 'success'
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
     city: 'الرياض',
     address: '',
-    paymentMethod: 'mada'
+    paymentMethod: defaultPaymentMethodId
   });
+  const [paymentFieldValues, setPaymentFieldValues] = useState({});
+  const [copiedFieldId, setCopiedFieldId] = useState(null);
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
@@ -66,24 +83,28 @@ export default function CheckoutModal({
   const nameInputRef = useRef(null);
   const phoneInputRef = useRef(null);
   const addressInputRef = useRef(null);
+  const wasOpenRef = useRef(false);
 
-  // Sync user profile data and reset modal state when opened
+  // Sync user profile data and reset modal state ONLY when transitioning from closed -> open
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setStep('form');
       setFormErrors({});
       setIsSubmitting(false);
       setCopiedId(false);
+      setPaymentFieldValues({});
+      setCopiedFieldId(null);
 
       setFormData({
         name: currentUser?.name || '',
         phone: currentUser?.phone ? normalizeSaudiPhone(currentUser.phone) : '',
         city: currentUser?.city || 'الرياض',
         address: currentUser?.address || '',
-        paymentMethod: 'mada'
+        paymentMethod: defaultPaymentMethodId
       });
     }
-  }, [isOpen, currentUser]);
+    wasOpenRef.current = isOpen;
+  }, [isOpen, currentUser, defaultPaymentMethodId]);
 
   // Handle escape key and lock body scroll
   useEffect(() => {
@@ -125,7 +146,7 @@ export default function CheckoutModal({
     storeSettings
   });
 
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
+  const storeName = storeSettings?.storeName || 'شركة تجهيز المواليد';
 
   const handleFieldChange = (field, value) => {
     let sanitized = value;
@@ -145,20 +166,71 @@ export default function CheckoutModal({
     }
   };
 
+  const activePaymentFields = paymentMethodsConfig[formData.paymentMethod]?.fields || [];
+
+  const handlePaymentFieldChange = (fieldId, val) => {
+    setPaymentFieldValues((prev) => ({ ...prev, [fieldId]: val }));
+    const errKey = `pf_${fieldId}`;
+    if (formErrors[errKey]) {
+      setFormErrors((prev) => {
+        const updated = { ...prev };
+        delete updated[errKey];
+        return updated;
+      });
+    }
+  };
+
+  const handlePaymentImageUpload = (fieldId, file) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setFormErrors((prev) => ({ ...prev, [`pf_${fieldId}`]: 'حجم الصورة كبير جداً (الحد الأقصى 5 ميجابايت)' }));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        handlePaymentFieldChange(fieldId, reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCopyReadonlyValue = (fieldId, text) => {
+    if (!text) return;
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedFieldId(fieldId);
+      setTimeout(() => setCopiedFieldId(null), 2000);
+    });
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     const validation = validateCheckoutForm(formData, safeCart);
-    if (!validation.isValid) {
-      setFormErrors(validation.errors);
+    const mergedErrors = { ...validation.errors };
+
+    // Validate required custom payment fields for the chosen payment method
+    for (const field of activePaymentFields) {
+      if (field.type === 'readonly' || !field.required) continue;
+      const val = paymentFieldValues[field.id];
+      if (!val || !String(val).trim()) {
+        mergedErrors[`pf_${field.id}`] =
+          field.type === 'image'
+            ? `يرجى إرفاق ${field.label}`
+            : `يرجى إدخال ${field.label}`;
+      }
+    }
+
+    if (Object.keys(mergedErrors).length > 0) {
+      setFormErrors(mergedErrors);
 
       // Auto-focus the first invalid field
-      if (validation.errors.name && nameInputRef.current) {
+      if (mergedErrors.name && nameInputRef.current) {
         nameInputRef.current.focus();
-      } else if (validation.errors.phone && phoneInputRef.current) {
+      } else if (mergedErrors.phone && phoneInputRef.current) {
         phoneInputRef.current.focus();
-      } else if (validation.errors.address && addressInputRef.current) {
+      } else if (mergedErrors.address && addressInputRef.current) {
         addressInputRef.current.focus();
       }
       return;
@@ -185,6 +257,24 @@ export default function CheckoutModal({
         customDesignFile: !!item.customDesignFile
       }));
 
+      const paymentDetails = activePaymentFields
+        .map((field) => {
+          const val = field.type === 'readonly'
+            ? String(field.value || '').trim()
+            : String(paymentFieldValues[field.id] || '').trim();
+          if (!val) return null;
+          return {
+            id: field.id,
+            label: field.label,
+            type: field.type,
+            value: val
+          };
+        })
+        .filter(Boolean);
+
+      const firstTextDetail = paymentDetails.find((d) => d.type === 'text');
+      const firstImageDetail = paymentDetails.find((d) => d.type === 'image');
+
       const newOrder = {
         id: orderNumber,
         date: new Date().toLocaleDateString('ar-SA'),
@@ -195,6 +285,9 @@ export default function CheckoutModal({
           city: formData.city.trim(),
           address: formData.address.trim(),
           paymentMethod: formData.paymentMethod,
+          paymentReference: firstTextDetail?.value || '',
+          paymentReceiptImage: firstImageDetail?.value || '',
+          paymentDetails,
           email: currentUser?.email || ''
         },
         items: itemsSnapshot,
@@ -203,7 +296,7 @@ export default function CheckoutModal({
         shippingCost,
         total,
         appliedCoupon: appliedCoupon || null,
-        status: 'قيد التجهيز',
+        status: 'قيد الانتظار',
         createdAt: new Date().toISOString()
       };
 
@@ -468,138 +561,266 @@ export default function CheckoutModal({
                     </h4>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {/* Mada */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'mada'
-                            ? 'border-brand-500 bg-brand-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'mada'}
-                            onChange={() => handleFieldChange('paymentMethod', 'mada')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">مدى (Mada)</span>
-                        </div>
-                        <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">
-                          مدى
-                        </span>
-                      </label>
-
-                      {/* Apple Pay */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'apple-pay'
-                            ? 'border-brand-500 bg-brand-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'apple-pay'}
-                            onChange={() => handleFieldChange('paymentMethod', 'apple-pay')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">Apple Pay</span>
-                        </div>
-                        <span className="text-xs font-black text-slate-800">Pay</span>
-                      </label>
-
-                      {/* Tabby */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'tabby'
-                            ? 'border-pink-500 bg-pink-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'tabby'}
-                            onChange={() => handleFieldChange('paymentMethod', 'tabby')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">تابي</span>
-                        </div>
-                        <span className="text-[10px] font-black text-pink-600 bg-pink-100 px-1 py-0.5 rounded">
-                          4 دفعات
-                        </span>
-                      </label>
-
-                      {/* Tamara */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'tamara'
-                            ? 'border-amber-500 bg-amber-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'tamara'}
-                            onChange={() => handleFieldChange('paymentMethod', 'tamara')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">تمارا</span>
-                        </div>
-                        <span className="text-[10px] font-black text-amber-600 bg-amber-100 px-1 py-0.5 rounded">
-                          4 دفعات
-                        </span>
-                      </label>
-
-                      {/* STC Pay */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'stc-pay'
-                            ? 'border-purple-500 bg-purple-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'stc-pay'}
-                            onChange={() => handleFieldChange('paymentMethod', 'stc-pay')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">STC Pay</span>
-                        </div>
-                        <span className="text-[10px] font-black text-purple-600">stc pay</span>
-                      </label>
-
-                      {/* Visa / Master */}
-                      <label
-                        className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
-                          formData.paymentMethod === 'visa'
-                            ? 'border-brand-500 bg-brand-50/50 shadow-xs'
-                            : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={formData.paymentMethod === 'visa'}
-                            onChange={() => handleFieldChange('paymentMethod', 'visa')}
-                            className="accent-brand-600"
-                          />
-                          <span className="text-xs font-bold text-slate-800">بطاقة بنكية</span>
-                        </div>
-                        <CreditCard className="w-4 h-4 text-slate-400" />
-                      </label>
+                      {enabledPaymentMethods.map((method) => {
+                        const isSelected = formData.paymentMethod === method.id;
+                        return (
+                          <label
+                            key={method.id}
+                            className={`cursor-pointer p-2.5 rounded-2xl border flex items-center justify-between gap-1.5 transition-all ${
+                              method.id === 'cod' ? 'col-span-2 sm:col-span-3' : ''
+                            } ${
+                              isSelected
+                                ? method.activeClass
+                                : 'border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <input
+                                type="radio"
+                                name="paymentMethod"
+                                checked={isSelected}
+                                onChange={() => {
+                                  handleFieldChange('paymentMethod', method.id);
+                                  setFormErrors((prev) => {
+                                    const next = { ...prev };
+                                    Object.keys(next).forEach((k) => {
+                                      if (k.startsWith('pf_')) delete next[k];
+                                    });
+                                    return next;
+                                  });
+                                }}
+                                className="accent-brand-600 shrink-0"
+                              />
+                              <span className="text-xs font-bold text-slate-800 truncate">{method.label}</span>
+                            </div>
+                            <PaymentMethodLogo methodId={method.id} logoUrl={method.logoUrl} size="sm" />
+                          </label>
+                        );
+                      })}
                     </div>
+
+                    {/* Dynamic Payment Fields Configured by Admin (hidden for COD unless admin adds fields) */}
+                    {formData.paymentMethod === 'cod' && activePaymentFields.length === 0 ? (
+                      <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3 text-[11px] font-bold text-emerald-800 flex items-center gap-2">
+                        <Banknote className="w-4 h-4 shrink-0 text-emerald-600" />
+                        <span>الدفع عند الاستلام متاح نقداً أو عبر الشبكة عند استلام طلبك.</span>
+                      </div>
+                    ) : activePaymentFields.length > 0 ? (
+                      <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-3.5 space-y-3 animate-fadeIn">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                          <span className="text-[11px] font-black text-slate-800">
+                            بيانات الدفع — {getPaymentMethodLabel(formData.paymentMethod, paymentMethodsConfig)}
+                          </span>
+                          <span className="text-[10px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full">
+                            مطلوب لتأكيد التحويل
+                          </span>
+                        </div>
+
+                        {(() => {
+                          const rendered = [];
+                          for (let i = 0; i < activePaymentFields.length; i++) {
+                            const field = activePaymentFields[i];
+                            const nextField = activePaymentFields[i + 1];
+
+                            // Pair a text input with an immediately following image field so the receipt upload icon sits right beside the reference number!
+                            if (field.type === 'text' && nextField && nextField.type === 'image') {
+                              const textErr = formErrors[`pf_${field.id}`];
+                              const imgErr = formErrors[`pf_${nextField.id}`];
+                              const imgVal = paymentFieldValues[nextField.id] || '';
+                              rendered.push(
+                                <div key={`${field.id}-${nextField.id}`} className="space-y-2">
+                                  <label className="block text-[11px] font-bold text-slate-700">
+                                    {field.label} {field.required && <span className="text-rose-500">*</span>}
+                                  </label>
+                                  <div className="flex items-stretch gap-2">
+                                    <input
+                                      type="text"
+                                      maxLength={140}
+                                      placeholder={field.placeholder || 'أدخل الرقم المرجعي للعملية...'}
+                                      value={paymentFieldValues[field.id] || ''}
+                                      onChange={(e) => handlePaymentFieldChange(field.id, e.target.value)}
+                                      className={`flex-1 bg-white border rounded-xl px-3 py-2.5 text-xs outline-none transition-all ${
+                                        textErr
+                                          ? 'border-rose-400 bg-rose-50/30'
+                                          : 'border-slate-200 focus:border-brand-500'
+                                      }`}
+                                    />
+                                    <label
+                                      title={nextField.label || 'إرفاق صورة إشعار التحويل'}
+                                      className={`cursor-pointer px-3 py-2 rounded-xl border flex items-center justify-center gap-1.5 text-[11px] font-bold shrink-0 transition-all ${
+                                        imgVal
+                                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                          : imgErr
+                                            ? 'bg-rose-50 border-rose-400 text-rose-600'
+                                            : 'bg-white border-slate-200 hover:border-brand-400 hover:bg-pink-50/50 text-slate-700'
+                                      }`}
+                                    >
+                                      {imgVal ? (
+                                        <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                                      ) : (
+                                        <ImagePlus className="w-4 h-4 text-brand-500 shrink-0" />
+                                      )}
+                                      <span className="hidden sm:inline">{nextField.label || 'صورة الإشعار'}</span>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(e) => handlePaymentImageUpload(nextField.id, e.target.files?.[0])}
+                                      />
+                                    </label>
+                                  </div>
+                                  {textErr && (
+                                    <p className="text-[11px] text-rose-600 font-bold flex items-center gap-1">
+                                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{textErr}</span>
+                                    </p>
+                                  )}
+                                  {imgErr && (
+                                    <p className="text-[11px] text-rose-600 font-bold flex items-center gap-1">
+                                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{imgErr}</span>
+                                    </p>
+                                  )}
+                                  {imgVal && (
+                                    <div className="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl p-2">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <img src={imgVal} alt={nextField.label} className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                                        <span className="text-[11px] font-bold text-emerald-700 truncate">تم إرفاق {nextField.label}</span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handlePaymentFieldChange(nextField.id, '')}
+                                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                                        title="حذف الصورة"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                              i++; // Skip nextField since we rendered it inline beside the text input
+                              continue;
+                            }
+
+                            if (field.type === 'readonly') {
+                              rendered.push(
+                                <div key={field.id} className="space-y-1">
+                                  <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                                    <Lock className="w-3 h-3 text-slate-400" />
+                                    <span>{field.label}</span>
+                                  </label>
+                                  <div className="flex items-center gap-2 bg-white border border-slate-200/90 rounded-xl px-3 py-2">
+                                    <input
+                                      type="text"
+                                      readOnly
+                                      value={field.value || ''}
+                                      className="flex-1 bg-transparent text-xs font-mono font-bold text-slate-800 outline-none select-all cursor-default"
+                                    />
+                                    {field.value && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyReadonlyValue(field.id, field.value)}
+                                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-pink-50 text-slate-700 hover:text-brand-600 text-[10px] font-bold flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                                      >
+                                        {copiedFieldId === field.id ? (
+                                          <>
+                                            <Check className="w-3 h-3 text-emerald-600" />
+                                            <span className="text-emerald-700">تم النسخ</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Copy className="w-3 h-3" />
+                                            <span>نسخ</span>
+                                          </>
+                                        )}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            } else if (field.type === 'text') {
+                              const textErr = formErrors[`pf_${field.id}`];
+                              rendered.push(
+                                <div key={field.id} className="space-y-1">
+                                  <label className="block text-[11px] font-bold text-slate-700">
+                                    {field.label} {field.required && <span className="text-rose-500">*</span>}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={140}
+                                    placeholder={field.placeholder || `أدخل ${field.label}...`}
+                                    value={paymentFieldValues[field.id] || ''}
+                                    onChange={(e) => handlePaymentFieldChange(field.id, e.target.value)}
+                                    className={`w-full bg-white border rounded-xl px-3 py-2.5 text-xs outline-none transition-all ${
+                                      textErr
+                                        ? 'border-rose-400 bg-rose-50/30'
+                                        : 'border-slate-200 focus:border-brand-500'
+                                    }`}
+                                  />
+                                  {textErr && (
+                                    <p className="text-[11px] text-rose-600 font-bold flex items-center gap-1">
+                                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{textErr}</span>
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            } else if (field.type === 'image') {
+                              const imgErr = formErrors[`pf_${field.id}`];
+                              const imgVal = paymentFieldValues[field.id] || '';
+                              rendered.push(
+                                <div key={field.id} className="space-y-1.5">
+                                  <label className="block text-[11px] font-bold text-slate-700">
+                                    {field.label} {field.required && <span className="text-rose-500">*</span>}
+                                  </label>
+                                  {imgVal ? (
+                                    <div className="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl p-2">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <img src={imgVal} alt={field.label} className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                                        <span className="text-[11px] font-bold text-emerald-700 truncate">تم إرفاق {field.label}</span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handlePaymentFieldChange(field.id, '')}
+                                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                                        title="حذف الصورة"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <label
+                                      className={`cursor-pointer w-full px-3 py-2.5 rounded-xl border border-dashed flex items-center justify-center gap-2 text-xs font-bold transition-all ${
+                                        imgErr
+                                          ? 'bg-rose-50 border-rose-400 text-rose-600'
+                                          : 'bg-white border-slate-300 hover:border-brand-400 hover:bg-pink-50/40 text-slate-700'
+                                      }`}
+                                    >
+                                      <ImagePlus className="w-4 h-4 text-brand-500" />
+                                      <span>إرفاق {field.label}</span>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(e) => handlePaymentImageUpload(field.id, e.target.files?.[0])}
+                                      />
+                                    </label>
+                                  )}
+                                  {imgErr && (
+                                    <p className="text-[11px] text-rose-600 font-bold flex items-center gap-1">
+                                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{imgErr}</span>
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            }
+                          }
+                          return rendered;
+                        })()}
+                      </div>
+                    ) : null}
                   </div>
 
                   {/* Pricing Breakdown */}
@@ -699,10 +920,28 @@ export default function CheckoutModal({
                 </div>
                 <div className="flex justify-between border-b border-slate-200 pb-2">
                   <span className="text-slate-500">طريقة الدفع:</span>
-                  <span className="font-bold text-slate-800 uppercase">
-                    {completedOrder?.customer.paymentMethod}
+                  <span className="font-bold text-slate-800">
+                    {getPaymentMethodLabel(completedOrder?.customer.paymentMethod, paymentMethodsConfig)}
                   </span>
                 </div>
+                {completedOrder?.customer.paymentReference && (
+                  <div className="flex justify-between border-b border-slate-200 pb-2">
+                    <span className="text-slate-500">الرقم المرجعي:</span>
+                    <span className="font-mono font-bold text-slate-800">
+                      {completedOrder.customer.paymentReference}
+                    </span>
+                  </div>
+                )}
+                {completedOrder?.customer.paymentReceiptImage && (
+                  <div className="border-b border-slate-200 pb-2 space-y-1">
+                    <span className="text-slate-500 block">صورة إشعار التحويل:</span>
+                    <img
+                      src={completedOrder.customer.paymentReceiptImage}
+                      alt="إشعار التحويل"
+                      className="max-h-28 rounded-xl border border-slate-200 object-contain"
+                    />
+                  </div>
+                )}
                 <div className="flex justify-between border-b border-slate-200 pb-2">
                   <span className="text-slate-500">العنوان:</span>
                   <span className="font-bold text-slate-800">

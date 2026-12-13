@@ -1,3 +1,5 @@
+import { isValidPaymentMethodId, getPaymentMethodLabel } from './paymentMethods.js';
+
 /**
  * Utility functions for cart, coupon, checkout validation, and order calculations.
  * Designed with defensive engineering and Clean Code principles.
@@ -356,8 +358,7 @@ export function validateCheckoutForm(formData, cartItems = []) {
     errors.address = 'يرجى إدخال العنوان واسم الحي بوضوح (5 أحرف على الأقل)';
   }
 
-  const validPaymentMethods = ['mada', 'apple-pay', 'tabby', 'tamara', 'stc-pay', 'visa'];
-  if (!formData?.paymentMethod || !validPaymentMethods.includes(formData.paymentMethod)) {
+  if (!formData?.paymentMethod || !isValidPaymentMethodId(formData.paymentMethod)) {
     errors.paymentMethod = 'يرجى اختيار طريقة دفع معتمدة';
   }
 
@@ -372,7 +373,7 @@ export function validateCheckoutForm(formData, cartItems = []) {
  */
 export function generateWhatsAppOrderUrl({ order, storeSettings = {} }) {
   if (!order) return '';
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
+  const storeName = storeSettings?.storeName || 'شركة تجهيز المواليد';
   const rawWhatsapp = storeSettings?.whatsappNumber || '967775302137';
   const whatsappNumber = rawWhatsapp.replace(/[^\d]/g, '');
 
@@ -399,7 +400,13 @@ export function generateWhatsAppOrderUrl({ order, storeSettings = {} }) {
     `الاسم: ${customer.name || ''}`,
     `الجوال: ${customer.phone || ''}`,
     `العنوان: ${customer.city || ''} - ${customer.address || ''}`,
-    `طريقة الدفع: ${customer.paymentMethod || ''}`,
+    `طريقة الدفع: ${getPaymentMethodLabel(customer.paymentMethod)}`,
+    ...(customer.paymentReference ? [`الرقم المرجعي: ${customer.paymentReference}`] : []),
+    ...(Array.isArray(customer.paymentDetails)
+      ? customer.paymentDetails
+          .filter((d) => d && d.type === 'text' && d.value && d.value !== customer.paymentReference)
+          .map((d) => `${d.label}: ${d.value}`)
+      : []),
     order.shippingPendingApproval && !order.shippingApprovedByAdmin
       ? 'رسوم التوصيل: يُحدد بعد موافقة الإدارة'
       : `رسوم التوصيل: ${order.shippingCost === 0 ? 'مجاني' : `${order.shippingCost} ر.س`}`,

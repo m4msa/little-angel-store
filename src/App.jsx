@@ -19,6 +19,7 @@ import Footer from './components/Footer';
 import QuickNavSubHeader from './components/QuickNavSubHeader';
 import SplashTransition from './components/SplashTransition';
 import { initialProducts, initialCategories } from './data/mockProducts';
+import { ensureLocalStoreImage } from './utils/catalogUtils';
 import { Sparkles, CheckCircle2, Heart, MessageCircle, ArrowLeft, Search, X } from 'lucide-react';
 import {
   EMPTY_PERMISSIONS,
@@ -77,13 +78,21 @@ export default function App() {
     }
   };
 
-  // Load initial data from localStorage
+  // Load initial data from localStorage (v11 enforces un-mixed per-post galleries + شركة تجهيز المواليد)
   const [products, setProducts] = useState(() => {
-    const saved = localStorage.getItem('angel_products_v7');
+    const saved = localStorage.getItem('angel_products_v11');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length >= initialProducts.length) return parsed;
+        if (Array.isArray(parsed) && parsed.length >= initialProducts.length) {
+          return parsed.map((p) => ({
+            ...p,
+            image: ensureLocalStoreImage(p.image, '/media/posts/tt-000.jpg'),
+            images: Array.isArray(p.images)
+              ? p.images.map((im) => ensureLocalStoreImage(im, '/media/posts/tt-000.jpg'))
+              : [ensureLocalStoreImage(p.image, '/media/posts/tt-000.jpg')]
+          }));
+        }
       } catch (e) {
         // fallback to initialProducts
       }
@@ -92,18 +101,21 @@ export default function App() {
   });
 
   const [categories, setCategories] = useState(() => {
-    const saved = localStorage.getItem('angel_categories_v6');
+    const saved = localStorage.getItem('angel_categories_v10');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length >= 10) {
           return parsed.map((c) => {
             const init = initialCategories.find((i) => i.id === c.id);
+            const fallbackCard = init?.cardImage || init?.image || `/media/banners/card-${c.id}.jpg`;
             return {
               ...init,
               ...c,
               storyName: c.storyName || init?.storyName || c.name,
-              image: c.image || init?.image,
+              image: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+              cardImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+              bannerImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
               subtitle: c.subtitle || init?.subtitle
             };
           });
@@ -137,9 +149,9 @@ export default function App() {
 
   // Global Store Settings (Colors, Names, Socials, Shipping & Coupons)
   const defaultStoreSettings = {
-    storeName: 'الملاك الصغير',
-    storeSubtitle: 'Little Angel Store',
-    storeDescription: 'متجر سعودي رائد يوفر أرقى مستلزمات المواليد والأمهات، متخصص في أطقم الاستقبال الملكية المطرزة حسب الطلب، والمهادات والسرائر الآمنة لنمنح صغيرك بداية حياة مفعمة بالحب والأناقة.',
+    storeName: 'شركة تجهيز المواليد',
+    storeSubtitle: 'شركة تجهيز المواليد',
+    storeDescription: 'شركة تجهيز المواليد بالدمام لتجهيز واستقبال المواليد، تفصيل وتطريز الأسماء، ديكورات مواليد ومداخل نحت وأسماء 3D، سرائر نكستومي وعربيات طيّارة وجلاسات وملابس أطفال مع شحن لجميع مناطق المملكة ومدن الخليج.',
     logoUrl: '/logo.png',
     ...DEFAULT_THEME_COLORS,
     announcementText: 'شحن مجاني للطلبات الأكثر من 299 ر.س | استخدمي كود FIRST10 لخصم 10%',
@@ -150,8 +162,8 @@ export default function App() {
     autoShippingEnabled: false,
     whatsappNumber: '967775302137',
     displayPhoneNumber: '+967 775 302 137',
-    instagramUrl: 'https://instagram.com',
-    tiktokUrl: 'https://tiktok.com',
+    instagramUrl: 'https://www.instagram.com/almalakalsageer',
+    tiktokUrl: 'https://www.tiktok.com/@wiq7',
     snapchatUrl: 'https://snapchat.com'
   };
 
@@ -225,11 +237,20 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
 
-    // Purge any legacy insecure caches from older versions
+    // Purge any legacy insecure or stale stock-image/brand caches from older versions
     try {
       localStorage.removeItem('angel_users_v2');
       localStorage.removeItem('angel_users');
       localStorage.removeItem('angel_orders');
+      localStorage.removeItem('angel_products');
+      localStorage.removeItem('angel_products_v6');
+      localStorage.removeItem('angel_products_v7');
+      localStorage.removeItem('angel_products_v9');
+      localStorage.removeItem('angel_products_v10');
+      localStorage.removeItem('angel_categories');
+      localStorage.removeItem('angel_categories_v6');
+      localStorage.removeItem('angel_categories_v9');
+      localStorage.removeItem('angel_store_settings');
     } catch {}
 
     async function syncWithBackend() {
@@ -255,10 +276,31 @@ export default function App() {
         }
 
         if (pRes.status === 'fulfilled' && Array.isArray(pRes.value) && pRes.value.length > 0) {
-          setProducts(pRes.value);
+          setProducts(
+            pRes.value.map((p) => ({
+              ...p,
+              image: ensureLocalStoreImage(p.image, '/media/posts/tt-000.jpg'),
+              images: Array.isArray(p.images)
+                ? p.images.map((im) => ensureLocalStoreImage(im, '/media/posts/tt-000.jpg'))
+                : [ensureLocalStoreImage(p.image, '/media/posts/tt-000.jpg')]
+            }))
+          );
         }
         if (cRes.status === 'fulfilled' && Array.isArray(cRes.value) && cRes.value.length > 0) {
-          setCategories(cRes.value);
+          setCategories(
+            cRes.value.map((c) => {
+              if (!c || c.id === 'all') return c;
+              const init = initialCategories.find((i) => i.id === c.id);
+              const fallbackCard = init?.cardImage || init?.image || `/media/banners/card-${c.id}.jpg`;
+              return {
+                ...init,
+                ...c,
+                image: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+                cardImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard),
+                bannerImage: ensureLocalStoreImage(c.cardImage || c.image, fallbackCard)
+              };
+            })
+          );
         }
         if (sRes.status === 'fulfilled' && sRes.value && typeof sRes.value === 'object') {
           setStoreSettings(prev => ({ ...prev, ...sRes.value }));
@@ -570,16 +612,23 @@ export default function App() {
         }
 
         if (api.getAuthToken()) {
-          const meRes = await api.getMe().catch((err) => {
-            if (err?.status === 401) {
-              api.clearAuthToken();
-              setCurrentUser(null);
-              setIsAdminLoggedIn(false);
-              setOrders([]);
-              setUsersList([]);
-            }
-            return null;
-          });
+          const [meRes, freshOrders] = await Promise.all([
+            api.getMe().catch((err) => {
+              if (err?.status === 401) {
+                api.clearAuthToken();
+                setCurrentUser(null);
+                setIsAdminLoggedIn(false);
+                setOrders([]);
+                setUsersList([]);
+              }
+              return null;
+            }),
+            api.getOrders().catch(() => null)
+          ]);
+
+          if (Array.isArray(freshOrders)) {
+            setOrders(prev => JSON.stringify(freshOrders) !== JSON.stringify(prev) ? freshOrders : prev);
+          }
 
           if (meRes?.user) {
             setCurrentUser(prev => JSON.stringify(prev) !== JSON.stringify(meRes.user) ? meRes.user : prev);
@@ -594,9 +643,24 @@ export default function App() {
       } catch (err) {}
     }, 4000);
 
+    const refreshOrdersOnFocus = async () => {
+      if (document.visibilityState === 'hidden' || !api.getAuthToken()) return;
+      try {
+        const freshOrders = await api.getOrders();
+        if (Array.isArray(freshOrders)) {
+          setOrders(prev => JSON.stringify(freshOrders) !== JSON.stringify(prev) ? freshOrders : prev);
+        }
+      } catch {}
+    };
+
+    window.addEventListener('focus', refreshOrdersOnFocus);
+    document.addEventListener('visibilitychange', refreshOrdersOnFocus);
+
     return () => {
       if (evtSource) evtSource.close();
       if (pollInterval) clearInterval(pollInterval);
+      window.removeEventListener('focus', refreshOrdersOnFocus);
+      document.removeEventListener('visibilitychange', refreshOrdersOnFocus);
     };
   }, []);
 
@@ -611,6 +675,19 @@ export default function App() {
   const [isStoriesOpen, setIsStoriesOpen] = useState(false);
   const [selectedStoryIndex, setSelectedStoryIndex] = useState(0);
   const [selectedQuickViewProduct, setSelectedQuickViewProduct] = useState(null);
+
+  // Immediately refresh orders whenever user opens Account orders or Admin panel
+  useEffect(() => {
+    if ((currentTab === 'account' || currentRoute === 'admin') && api.getAuthToken()) {
+      api.getOrders()
+        .then((freshOrders) => {
+          if (Array.isArray(freshOrders)) {
+            setOrders((prev) => (JSON.stringify(freshOrders) !== JSON.stringify(prev) ? freshOrders : prev));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [currentTab, currentRoute]);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [previousTab, setPreviousTab] = useState('home');
   const [previousCategory, setPreviousCategory] = useState(null);
@@ -963,8 +1040,12 @@ export default function App() {
         id: cat.id,
         title: cat.name || cat.id,
         storyName: cat.storyName || cat.name || '',
+        tagline: cat.tagline || '',
         subtitle: cat.subtitle || '',
-        bannerImage: cat.image || 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=600&q=80',
+        bannerImage: ensureLocalStoreImage(
+          cat.cardImage || cat.image || `/media/banners/card-${cat.id}.jpg`,
+          `/media/banners/card-${cat.id}.jpg`
+        ),
         categoryId: cat.id,
         filter: (p) => {
           if (cat.id === 'custom-embroidery') return p.hasCustomName || p.category === 'custom-embroidery';
@@ -1003,16 +1084,13 @@ export default function App() {
       .filter(Boolean);
   }, [homeSections, activeStoreProducts]);
 
-  // Sync with LocalStorage
+  // Sync with LocalStorage (v11)
   useEffect(() => {
-    localStorage.setItem('angel_products_v7', JSON.stringify(products));
-    localStorage.setItem('angel_products_v6', JSON.stringify(products));
-    localStorage.setItem('angel_products', JSON.stringify(products));
+    localStorage.setItem('angel_products_v11', JSON.stringify(products));
   }, [products]);
 
   useEffect(() => {
-    localStorage.setItem('angel_categories_v6', JSON.stringify(categories));
-    localStorage.setItem('angel_categories', JSON.stringify(categories));
+    localStorage.setItem('angel_categories_v10', JSON.stringify(categories));
   }, [categories]);
 
   useEffect(() => {
@@ -1534,20 +1612,42 @@ export default function App() {
     }
   };
 
-  // Order status update
+  // Order status update & archival (orders are never deleted)
   const handleUpdateOrderStatus = async (orderId, newStatus, extra = {}) => {
     try {
       const updated = await api.updateOrderStatus(orderId, newStatus, extra);
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? (updated || { ...o, status: newStatus, ...extra }) : o))
       );
-      showToast(
-        extra.shippingCost !== undefined
-          ? `تمت الموافقة على الطلب #${orderId} وتحديد رسوم التوصيل (${extra.shippingCost} ر.س)`
-          : `تم تحديث حالة الطلب #${orderId} إلى: ${newStatus}`
-      );
+      if (extra.shippingCost !== undefined) {
+        showToast(`تمت الموافقة على الطلب #${orderId} وتحديد رسوم التوصيل (${extra.shippingCost} ر.س)`);
+      } else if (extra.archive || newStatus === 'منتهية') {
+        showToast(`تم إنهاء وأرشفة الطلب #${orderId} وترحيله إلى الأرشيف`);
+      } else {
+        showToast(`تم تحديث حالة الطلب #${orderId} إلى: ${updated?.status || newStatus}`);
+      }
+      return updated;
     } catch (err) {
       showToast(err?.message || 'تعذر تحديث حالة الطلب');
+      return null;
+    }
+  };
+
+  const handleArchiveOrder = async (orderId) => {
+    try {
+      const archived = await api.archiveOrder(orderId);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? (archived || { ...o, status: 'منتهية', isArchived: true, archivedAt: new Date().toISOString() })
+            : o
+        )
+      );
+      showToast(`تم إنهاء الطلب #${orderId} وأرشفته بنجاح`);
+      return archived;
+    } catch (err) {
+      showToast(err?.message || 'تعذر أرشفة الطلب');
+      return null;
     }
   };
 
@@ -1661,6 +1761,7 @@ export default function App() {
             onReorderCategories={handleReorderCategories}
             orders={orders}
             onUpdateOrderStatus={handleUpdateOrderStatus}
+            onArchiveOrder={handleArchiveOrder}
             onLogout={handleAdminLogout}
             onReturnToStore={() => navigateTo('store')}
             storeSettings={storeSettings}
@@ -1701,7 +1802,7 @@ export default function App() {
       <SplashTransition
         isVisible={isSplashLoading}
         logoUrl={storeSettings?.logoUrl || '/logo.png'}
-        storeName={storeSettings?.storeName || 'الملاك الصغير'}
+        storeName={storeSettings?.storeName || 'شركة تجهيز المواليد'}
       />
 
       {/* Toast Notification */}
@@ -1979,6 +2080,7 @@ export default function App() {
               <React.Fragment key={section.id}>
                 <ProductSectionCarousel
                   title={section.title}
+                  tagline={section.tagline}
                   subtitle={section.subtitle}
                   storyName={section.storyName}
                   image={section.bannerImage}
@@ -1993,36 +2095,40 @@ export default function App() {
                   autoScrollInterval={section.autoScrollInterval}
                 />
 
-                {/* Elegant Lifestyle Brand Banner between section 4 and 5 */}
+                {/* Elegant Theme-Aware Single-Photo Split Brand Banner between section 4 and 5 */}
                 {idx === 3 && (
-                  <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2">
-                    <div className="relative rounded-3xl overflow-hidden shadow-sm border border-pink-100 min-h-[200px] sm:min-h-[260px] flex items-center bg-white">
-                      <img
-                        src="https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=1200&q=80"
-                        alt="دفء الأم ونعومة البداية"
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/70 via-slate-950/35 to-transparent" />
-
-                      <div className="relative z-10 p-6 sm:p-10 max-w-lg text-white space-y-2.5 text-right">
-                        <span className="text-xs font-bold bg-[#DF7E93] text-white px-3 py-1 rounded-full shadow-xs inline-block">
-                          مجموعة المواليد الجدد
-                        </span>
-                        <h3 className="text-xl sm:text-3xl font-black leading-snug drop-shadow-sm">
-                          دفء الأم، ونعومة البداية... حكايتك مع صغيرك تبدأ هنا
-                        </h3>
-                        <p className="text-xs sm:text-sm text-pink-50 leading-relaxed font-medium">
-                          قطع أساسية صممت بكل حب لترافق ملاكك الصغير في أيامه الأولى.
-                        </p>
-                        <div className="pt-2">
-                          <button
-                            type="button"
-                            onClick={() => handleSelectCategory('all')}
-                            className="bg-white hover:bg-pink-50 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-xs sm:text-sm shadow-md transition-all active:scale-95 inline-flex items-center gap-2"
-                          >
-                            <span>تسوقي الآن</span>
-                            <ArrowLeft className="w-4 h-4 text-[#DF7E93]" />
-                          </button>
+                  <section className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 py-2">
+                    <div className="storefront-lifestyle-banner relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs border">
+                      <div className="storefront-banner-glow pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl" />
+                      <div className="grid grid-cols-12 items-stretch min-h-[160px] sm:min-h-[195px]">
+                        <div className="col-span-7 relative z-10 p-5 sm:p-8 flex flex-col justify-center gap-2 text-right">
+                          <span className="lifestyle-badge text-[10px] sm:text-xs font-bold px-3 py-1 rounded-full shadow-2xs w-fit">
+                            شركة تجهيز المواليد • الدمام
+                          </span>
+                          <h3 className="storefront-section-title text-base sm:text-2xl lg:text-[26px] font-black leading-snug">
+                            أناقة التفاصيل تبدأ من أول غرزة... كل تفصيلة صُنعت بحب
+                          </h3>
+                          <p className="storefront-section-subtitle text-[11px] sm:text-sm leading-relaxed font-medium max-w-xl line-clamp-2">
+                            أطقم استقبال مواليد بتطريز متقن، ديكورات استقبال بديل حجري وأسماء 3D، وسرائر وعربيات أطفال مع شحن لجميع مناطق المملكة ومدن الخليج.
+                          </p>
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectCategory('all')}
+                              className="lifestyle-cta-btn font-bold px-5 py-2 rounded-xl text-[11px] sm:text-xs shadow-xs transition-all active:scale-95 inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <span>تصفحي جميع المنتجات</span>
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="col-span-5 relative overflow-hidden min-h-[160px] sm:min-h-[195px]">
+                          <img
+                            src="/media/banners/card-lifestyle.jpg"
+                            alt="أطقم استقبال وتطريز المواليد - شركة تجهيز المواليد"
+                            className="absolute inset-0 w-full h-full object-cover"
+                          />
+                          <div className="storefront-banner-seam absolute inset-y-0 right-0 w-10 sm:w-16 pointer-events-none" />
                         </div>
                       </div>
                     </div>
@@ -2033,20 +2139,20 @@ export default function App() {
       </>
     )}
 
-        {/* TRUSTED BRANDS SECTION (Matching Mini Baby "شركاؤنا") */}
+        {/* STORE SPECIALTIES SECTION */}
         <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4">
           <div className="text-center space-y-1 mb-6">
-            <h3 className="text-base sm:text-lg font-bold text-slate-800">شركاؤنا</h3>
+            <h3 className="text-base sm:text-lg font-bold text-slate-800">تخصصات شركة تجهيز المواليد</h3>
             <div className="w-12 h-0.5 bg-brand-500 rounded-full mx-auto" />
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-12 opacity-85 hover:opacity-100 transition-all duration-500">
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">CHICCO</span>
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">PIGEON</span>
-            <span className="text-lg sm:text-2xl font-bold font-serif text-slate-700">Babydola</span>
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">AVENT</span>
-            <span className="text-lg sm:text-2xl font-black text-slate-700 tracking-wider">MINI BABY</span>
-            <span className="text-lg sm:text-2xl font-black text-[#8F2338] tracking-wider">LITTLE ANGEL</span>
+            <span className="text-base sm:text-xl font-black text-slate-700 tracking-wide">تطريز حسب الطلب</span>
+            <span className="text-base sm:text-xl font-black text-slate-700 tracking-wide">ديكورات 3D ونحت</span>
+            <span className="text-base sm:text-xl font-black text-slate-700 tracking-wide">سرائر نكستومي</span>
+            <span className="text-base sm:text-xl font-black text-slate-700 tracking-wide">عربيات الطيّارة</span>
+            <span className="text-base sm:text-xl font-black text-slate-700 tracking-wide">سلال موسى</span>
+            <span className="text-base sm:text-xl font-black text-[#8F2338] tracking-wide">شركة تجهيز المواليد • الدمام</span>
           </div>
         </section>
 

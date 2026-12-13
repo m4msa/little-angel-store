@@ -1,5 +1,5 @@
 /**
- * Little Angel Store - Catalog & Product Utility Functions
+ * شركة تجهيز المواليد - Catalog & Product Utility Functions
  * Centralized helpers for media building, category filtering, discount calculations,
  * color resolution, and robust fallbacks.
  */
@@ -14,10 +14,23 @@ export const FALLBACK_IMAGE = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
   <circle cx="270" cy="235" r="3" fill="#FFFFFF"/>
   <circle cx="330" cy="235" r="3" fill="#FFFFFF"/>
   <path d="M240 370H360" stroke="#DF7E93" stroke-width="4" stroke-linecap="round"/>
-  <text x="300" y="430" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" fill="#DF7E93" text-anchor="middle">الملاك الصغير</text>
+  <text x="300" y="430" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" fill="#DF7E93" text-anchor="middle">شركة تجهيز المواليد</text>
   <text x="300" y="460" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#94A3B8" text-anchor="middle">الصورة غير متوفرة</text>
 </svg>
 `.trim());
+
+const EXTERNAL_STOCK_MEDIA_RE = /unsplash\.com|pexels\.com|pixabay\.com|picsum\.photos|interactive-examples\.mdn|vjs\.zencdn\.net|placeholder\.com|placehold\.co/i;
+
+/**
+ * Guarantees a local store media path, replacing any legacy external stock photo URL
+ * (such as cached Unsplash links in localStorage) with a real local project image.
+ */
+export function ensureLocalStoreImage(url, fallback = '/media/posts/tt-000.jpg') {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed || EXTERNAL_STOCK_MEDIA_RE.test(trimmed)) return fallback;
+  return trimmed;
+}
 
 /**
  * Gracefully handles image load errors by setting the fallback placeholder
@@ -37,9 +50,10 @@ export function handleImageError(event, fallback = FALLBACK_IMAGE) {
 export function buildProductMediaItems(product) {
   if (!product) return [{ type: 'image', url: FALLBACK_IMAGE, isPrimary: true }];
 
-  const rawImages = Array.isArray(product.images) && product.images.length > 0
+  const rawImages = (Array.isArray(product.images) && product.images.length > 0
     ? product.images.filter(Boolean)
-    : [product.image].filter(Boolean);
+    : [product.image].filter(Boolean)
+  ).map((img) => ensureLocalStoreImage(img, '/media/posts/tt-000.jpg'));
 
   const images = rawImages.length > 0 ? rawImages : [FALLBACK_IMAGE];
   const mediaItems = [];
@@ -260,41 +274,41 @@ export const CORE_VISUAL_SECTIONS = [
   {
     id: 'hospital-sets',
     defaultName: 'أطقم الاستقبال الملكية',
-    defaultImage: 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=600&q=80',
+    defaultImage: '/media/banners/card-hospital-sets.jpg',
   },
   {
     id: 'custom-embroidery',
     defaultName: 'تفصيل حسب الطلب',
-    defaultImage: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=600&q=80',
+    defaultImage: '/media/banners/card-custom-embroidery.jpg',
   },
   {
     id: 'swaddles',
     defaultName: 'مهادات المواليد',
-    defaultImage: 'https://images.unsplash.com/photo-1555252333-9f8e92e65df9?auto=format&fit=crop&w=600&q=80',
+    defaultImage: '/media/banners/card-swaddles.jpg',
   },
   {
     id: 'moses-baskets',
     defaultName: 'سلال موسى',
-    defaultImage: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=600&q=80',
+    defaultImage: '/media/banners/card-moses-baskets.jpg',
   },
   {
     id: 'heritage-clothes',
     defaultName: 'الملابس التراثية (سديري وثوب)',
-    defaultImage: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=600&q=80',
+    defaultImage: '/media/banners/card-heritage-clothes.jpg',
   },
   {
     id: 'strollers-cribs',
     defaultName: 'سرائر وعربات الأطفال',
-    defaultImage: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=600&q=80',
+    defaultImage: '/media/banners/card-strollers-cribs.jpg',
   },
   {
     id: 'play-mats',
     defaultName: 'مفارش اللعب والمهادات',
-    defaultImage: 'https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=600&q=80',
+    defaultImage: '/media/banners/card-play-mats.jpg',
   },
   {
     id: 'baby-clothes',
     defaultName: 'ملابس المواليد والأزياء',
-    defaultImage: 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=1200&q=80',
+    defaultImage: '/media/banners/card-baby-clothes.jpg',
   }
 ];

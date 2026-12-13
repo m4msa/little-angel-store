@@ -454,6 +454,94 @@
   border-color: var(--cat-card-border) !important;
 }
 
+/* Theme-Aware Single-Photo Editorial Split Banners (Hero Card, Category Sections & Lifestyle Banner) */
+.storefront-themed .storefront-hero-card,
+.storefront-themed .storefront-section-banner,
+.storefront-themed .storefront-lifestyle-banner {
+  background: linear-gradient(
+    to left,
+    var(--store-card-bg) 0%,
+    color-mix(in srgb, var(--store-accent) 10%, var(--store-card-bg)) 52%,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 22%, var(--store-card-bg)) 100%
+  ) !important;
+  border-color: color-mix(in srgb, var(--store-accent) 28%, var(--store-border)) !important;
+}
+
+.storefront-themed .storefront-section-banner.section-tone-alt {
+  background: linear-gradient(
+    to left,
+    var(--store-card-bg) 0%,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 12%, var(--store-card-bg)) 52%,
+    color-mix(in srgb, var(--store-accent) 24%, var(--store-card-bg)) 100%
+  ) !important;
+}
+
+.storefront-themed .storefront-banner-seam {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 22%, var(--store-card-bg)) 0%,
+    color-mix(in srgb, var(--store-secondary, var(--store-accent)) 10%, transparent) 60%,
+    transparent 100%
+  ) !important;
+}
+
+.storefront-themed .storefront-section-banner.section-tone-alt .storefront-banner-seam {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--store-accent) 24%, var(--store-card-bg)) 0%,
+    color-mix(in srgb, var(--store-accent) 11%, transparent) 60%,
+    transparent 100%
+  ) !important;
+}
+
+.storefront-themed .storefront-banner-glow {
+  background-color: color-mix(in srgb, var(--store-accent) 22%, transparent) !important;
+}
+
+.storefront-themed .storefront-section-pill {
+  background-color: color-mix(in srgb, var(--store-card-bg) 92%, transparent) !important;
+  color: var(--store-accent) !important;
+  border-color: color-mix(in srgb, var(--store-accent) 30%, var(--store-border)) !important;
+}
+
+.storefront-themed .storefront-section-title {
+  color: var(--cat-title, var(--store-text-primary)) !important;
+}
+
+.storefront-themed .storefront-section-banner:hover .storefront-section-title {
+  color: var(--store-accent) !important;
+}
+
+.storefront-themed .storefront-section-subtitle {
+  color: var(--store-text-secondary) !important;
+}
+
+.storefront-themed .storefront-section-cta {
+  background-color: var(--store-card-bg) !important;
+  color: var(--store-accent) !important;
+  border-color: color-mix(in srgb, var(--store-accent) 32%, var(--store-border)) !important;
+}
+
+.storefront-themed .storefront-section-banner:hover .storefront-section-cta {
+  background-color: var(--store-button-bg) !important;
+  color: var(--store-button-text) !important;
+  border-color: var(--store-button-bg) !important;
+}
+
+.storefront-themed .storefront-lifestyle-banner .lifestyle-badge {
+  background-color: var(--hero-badge-bg, var(--store-accent)) !important;
+  color: var(--hero-badge-text, var(--store-button-text)) !important;
+}
+
+.storefront-themed .storefront-lifestyle-banner .lifestyle-cta-btn {
+  background-color: var(--hero-btn-bg, var(--store-button-bg)) !important;
+  color: var(--hero-btn-text, var(--store-button-text)) !important;
+}
+
+.storefront-themed .storefront-hero-dot-idle {
+  background-color: color-mix(in srgb, var(--hero-dot-active) 35%, transparent) !important;
+}
+
 /* Section 3: Stories Strip & Interactive Video Modal */
 .storefront-themed .story-ring-outer {
   background: linear-gradient(135deg, var(--story-ring), var(--story-ring-2)) !important;
@@ -682,16 +770,14 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.22s ease-out;
 }
 
 /* Hide all scrollbars globally for an app-like native mobile experience */

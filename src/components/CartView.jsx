@@ -114,7 +114,7 @@ export default function CartView({
           <div className="space-y-1.5">
             <h3 className="text-lg font-black text-slate-800">سلتك فارغة حالياً</h3>
             <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-              تصفحي تشكيلة الملاك الصغير الملكية وأضيفي ما يعجبك لتجهيز استقبال فاخر لصغيرك
+              تصفحي تشكيلة شركة تجهيز المواليد الملكية وأضيفي ما يعجبك لتجهيز استقبال فاخر لصغيرك
             </p>
           </div>
           <div className="pt-2">

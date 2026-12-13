@@ -34,7 +34,7 @@ export default function HelpView({ onReturnHome }) {
         
         {/* WhatsApp Card */}
         <a
-          href="https://wa.me/967775302137?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D9%84%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%AD%D9%88%D9%84%20%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA%20%D8%A7%D9%84%D9%85%D9%84%D8%A7%D9%83%20%D8%A7%D9%84%D8%B5%D8%BA%D9%8A%D8%B1"
+          href="https://wa.me/967775302137?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D9%84%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%AD%D9%88%D9%84%20%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA%20%D8%B4%D8%B1%D9%83%D8%A9%20%D8%AA%D8%AC%D9%87%D9%8A%D8%B2%20%D8%A7%D9%84%D9%85%D9%88%D8%A7%D9%84%D9%8A%D8%AF"
           target="_blank"
           rel="noopener noreferrer"
           className="bg-white p-5 rounded-3xl border border-emerald-100 shadow-xs hover:shadow-md transition-all group flex items-center gap-4"
@@ -81,7 +81,7 @@ export default function HelpView({ onReturnHome }) {
       {/* Trust Pillars */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
         <h3 className="font-black text-slate-900 text-base border-b border-pink-100 pb-3">
-          مميزات التسوق مع الملاك الصغير
+          مميزات التسوق مع شركة تجهيز المواليد
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">

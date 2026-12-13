@@ -1,5 +1,5 @@
 import React, { memo, useMemo } from 'react';
-import { CORE_VISUAL_SECTIONS, handleImageError } from '../utils/catalogUtils';
+import { CORE_VISUAL_SECTIONS, handleImageError, ensureLocalStoreImage } from '../utils/catalogUtils';
 
 /**
  * CategoryVisualGrid renders an attractive visual grid of the store's primary baby categories
@@ -11,14 +11,14 @@ function CategoryVisualGrid({
   activeCategory = '', 
   onSelectCategory 
 }) {
-  // Dynamically resolve section title and imagery from categories state
+  // Dynamically resolve section title and local imagery from categories state
   const visualCards = useMemo(() => {
     return CORE_VISUAL_SECTIONS.map((section) => {
       const foundCat = categories.find((c) => c.id === section.id);
       return {
         id: section.id,
         name: foundCat?.name || section.defaultName,
-        image: foundCat?.image || section.defaultImage,
+        image: ensureLocalStoreImage(foundCat?.cardImage || foundCat?.image, section.defaultImage),
       };
     });
   }, [categories]);

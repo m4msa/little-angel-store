@@ -1,5 +1,5 @@
 /**
- * Little Angel Store - Centralized Backend API Client
+ * شركة تجهيز المواليد - Centralized Backend API Client
  * Connects frontend state seamlessly with the Express/Node.js backend.
  * Provides real-time synchronization, validation, and transparent offline fallback.
  */
@@ -192,9 +192,9 @@ export const api = {
     });
   },
 
-  async deleteOrder(id) {
-    return request(`/orders/${id}`, {
-      method: 'DELETE'
+  async archiveOrder(id) {
+    return request(`/orders/${id}/archive`, {
+      method: 'PATCH'
     });
   },
 

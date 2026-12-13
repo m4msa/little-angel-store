@@ -1,6 +1,6 @@
 /**
  * Role-Based Access Control (RBAC) & Fine-Grained Permissions
- * Little Angel Store (الملاك الصغير)
+ * شركة تجهيز المواليد (شركة تجهيز المواليد)
  * Clean Code Architecture
  */
 

@@ -4,33 +4,33 @@ import { Star, User, Plus, X, Send, CheckCircle2, AlertCircle, MessageSquare, Ar
 const DEFAULT_TESTIMONIALS = [
   {
     id: 1,
-    productId: 1,
+    productId: 12,
     name: 'نورة الشمري',
-    city: 'الرياض',
+    city: 'الدمام',
     rating: 5,
     date: 'منذ يومين',
-    comment: 'وصلني طقم الاستقبال الملكي والخامة قطن تركي بارد وفائق النعومة، والتطريز بالاسم فخم جداً ومرتب. التوصيل كان سريعاً وتغليف يواجه كهدية فاخرة.',
-    product: 'بكج استقبال روز بيبي - تفصيل ملكي فاخر (7 قطع)'
+    comment: 'وصلني طقم الاستقبال المطرز والخامة قطنية ناعمة جداً، والتطريز بالاسم متقن وفخم، والتوصيل كان سريعاً ومرتباً.',
+    product: 'أطقم تطريز مواليد بتفاصيل أنيقة ولمسات فاخرة'
   },
   {
     id: 2,
-    productId: null,
+    productId: 1,
     name: 'أم فيصل',
-    city: 'جدة',
+    city: 'الرياض',
     rating: 5,
     date: 'منذ أسبوع',
-    comment: 'متجر رائع جداً، التعامل راقي وسرعة في تجهيز الطلب والتوصيل في وقت قياسي والتغليف أنيق يواجه، بارك الله لكم في متجركم.',
-    product: 'متجر الملاك الصغير'
+    comment: 'تنسيق ديكور الاستقبال والأسماء الثري دي 3D كان رائعاً جداً وتعاملهم راقٍ وسريعين في التجهيز والتوصيل.',
+    product: 'ديكور استقبال مواليد زهري وتنسيق طاولات حسب الطلب'
   },
   {
     id: 3,
-    productId: 3,
+    productId: 20,
     name: 'سارة القحطاني',
     city: 'الخبر',
     rating: 5,
     date: 'منذ 4 أيام',
-    comment: 'المهادات القطنية الموسلين خفيفة ومسامية، وخيوط التطريز الذهبية ثابتة حتى مع الغسيل المتكرر. متجر معتمد لكل مستلزمات طفلي.',
-    product: 'مهاد بيبي شتوي ثقيل بطانة صوف تيدي دافئ'
+    comment: 'سرير نكستومي عملي جداً وبجودة ممتازة والناموسية مدمجة وسهل التنقل به بجانب السرير. متجر معتمد لكل مستلزمات المواليد.',
+    product: 'سرير نكستومي بلمسات خشبية وشبك تهوية ومظلة حماية'
   }
 ];
 
@@ -275,9 +275,9 @@ export default function Testimonials({
     if (!prodName) return true;
     const lower = prodName.toLowerCase();
     if (
-      lower === 'متجر الملاك الصغير' ||
+      lower === 'شركة تجهيز المواليد' ||
       lower === 'متجر الملاك' ||
-      lower === 'الملاك الصغير' ||
+      lower === 'شركة تجهيز المواليد' ||
       lower === 'خدمة العملاء' ||
       lower === 'خدمة العملاء والشحن' ||
       lower === 'المتجر'
@@ -328,7 +328,7 @@ export default function Testimonials({
       setIsSubmitting(true);
       const payload = {
         productId: null,
-        productName: productName.trim() || 'متجر الملاك الصغير',
+        productName: productName.trim() || 'شركة تجهيز المواليد',
         customerName: reviewerName.trim(),
         customerEmail: reviewerEmail.trim(),
         rating: Number(newRating) || 5,
@@ -363,11 +363,11 @@ export default function Testimonials({
           <div className="w-16 h-1 bg-brand-600 rounded-full mx-auto" />
           {(storeSettings?.testimonialsSubtitle !== undefined
             ? String(storeSettings.testimonialsSubtitle).trim()
-            : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير') && (
+            : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات شركة تجهيز المواليد') && (
             <p className="text-xs sm:text-sm text-slate-600 font-semibold pt-1">
               {storeSettings?.testimonialsSubtitle !== undefined
                 ? storeSettings.testimonialsSubtitle
-                : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات الملاك الصغير'}
+                : 'أكثر من 1500+ أم وعائلة يثقون بجودة وفخامة منتجات شركة تجهيز المواليد'}
             </p>
           )}
 
@@ -494,7 +494,7 @@ export default function Testimonials({
                 <MessageSquare className="w-5 h-5" />
               </div>
               <h3 className="text-base sm:text-lg font-black text-slate-900 pt-2">
-                شاركنا رأيك وتجربتك في متجر الملاك الصغير
+                شاركنا رأيك وتجربتك في شركة تجهيز المواليد
               </h3>
               <p className="text-xs text-slate-500">
                 رأيك يهمنا ويسهم في تطوير منتجاتنا وخدمتنا لجميع الأمهات والعائلات

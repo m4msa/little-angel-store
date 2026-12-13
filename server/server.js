@@ -26,7 +26,7 @@ import {
   getOrderById,
   addOrder,
   updateOrderStatus,
-  deleteOrder,
+  archiveOrder,
   getUsers,
   getUserById,
   findUserByIdentifier,
@@ -63,6 +63,12 @@ import {
   calculateOrderSummary,
   validateCoupon
 } from '../src/utils/orderCalculations.js';
+import {
+  ORDER_STATUS_OPTIONS,
+  normalizeOrderStatus,
+  isOrderArchived,
+  isOrderPending
+} from '../src/utils/orderStatuses.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -311,7 +317,7 @@ function getRuntimeAuthConfig() {
   const smtpHost = String(saved.smtpHost || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
   const smtpPort = Number(saved.smtpPort || process.env.SMTP_PORT || 465);
   const smtpSecure = saved.smtpSecure !== undefined ? Boolean(saved.smtpSecure) : (process.env.SMTP_SECURE !== 'false' && smtpPort === 465);
-  const smtpFromName = String(saved.smtpFromName || process.env.SMTP_FROM_NAME || 'متجر الملاك الصغير').trim();
+  const smtpFromName = String(saved.smtpFromName || process.env.SMTP_FROM_NAME || 'شركة تجهيز المواليد').trim();
   const googleClientId = String(saved.googleClientId !== undefined ? saved.googleClientId : (process.env.GOOGLE_CLIENT_ID || '')).trim();
   const enableEmailOtp = saved.enableEmailOtp !== undefined ? Boolean(saved.enableEmailOtp) : true;
   const emailOtpEnabled = enableEmailOtp && Boolean(smtpUser && smtpPass);
@@ -535,7 +541,7 @@ app.get('/api/health', (req, res) => {
   const db = loadDb();
   res.json({
     status: 'ok',
-    storeName: db.settings?.storeName || 'الملاك الصغير',
+    storeName: db.settings?.storeName || 'شركة تجهيز المواليد',
     timestamp: new Date().toISOString(),
     version: '1.0.0'
   });
@@ -545,14 +551,18 @@ app.get('/api/overview', requireStaff, (req, res) => {
   const db = loadDb();
   const orders = db.orders || [];
   const reviews = db.reviews || [];
-  const totalSales = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-  const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'processing' || o.status === 'قيد التجهيز').length;
+  const totalSales = orders
+    .filter(o => normalizeOrderStatus(o?.status) !== 'ملغي')
+    .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const pendingOrders = orders.filter(o => isOrderPending(o)).length;
+  const archivedOrders = orders.filter(o => isOrderArchived(o)).length;
   const pendingReviews = reviews.filter(r => r.status === 'pending' || !r.isVisible).length;
 
   res.json({
     totalSales: Math.round(totalSales * 100) / 100,
     ordersCount: orders.length,
     pendingOrdersCount: pendingOrders,
+    archivedOrdersCount: archivedOrders,
     productsCount: db.products.length,
     categoriesCount: db.categories.filter(c => c && c.id !== 'all').length,
     usersCount: db.users.length,
@@ -753,6 +763,7 @@ app.post('/api/categories', requireAuth, (req, res) => {
       ...rawCat,
       name: cleanText(name, 120),
       storyName: cleanText(rawCat.storyName || name, 120),
+      tagline: cleanText(rawCat.tagline, 140),
       subtitle: cleanText(rawCat.subtitle, 250),
       ...(rawCat.image !== undefined ? { image: cleanSafeUrl(rawCat.image) } : {})
     });
@@ -793,6 +804,7 @@ app.put('/api/categories/:id', requireAuth, (req, res) => {
     const safeCat = {
       ...(rawCat.name !== undefined ? { name: cleanText(rawCat.name, 120) } : {}),
       ...(rawCat.storyName !== undefined ? { storyName: cleanText(rawCat.storyName, 120) } : {}),
+      ...(rawCat.tagline !== undefined ? { tagline: cleanText(rawCat.tagline, 140) } : {}),
       ...(rawCat.subtitle !== undefined ? { subtitle: cleanText(rawCat.subtitle, 250) } : {}),
       ...(rawCat.image !== undefined ? { image: cleanSafeUrl(rawCat.image) } : {})
     };
@@ -924,6 +936,18 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
       updateSettings({ coupons: updatedCoupons });
     }
 
+    const rawPaymentDetails = Array.isArray(customer.paymentDetails)
+      ? customer.paymentDetails.slice(0, 20).map((d) => {
+          const type = ['readonly', 'text', 'image'].includes(d?.type) ? d.type : 'text';
+          return {
+            id: cleanText(d?.id || '', 60),
+            label: cleanText(d?.label || '', 120),
+            type,
+            value: type === 'image' ? cleanSafeUrl(d?.value || '') : cleanText(d?.value || '', 300)
+          };
+        }).filter((d) => d.label && d.value)
+      : [];
+
     const sanitizedOrder = {
       id: cleanText(req.body.id, 40) || undefined,
       date: cleanText(req.body.date, 40) || new Date().toLocaleDateString('ar-SA'),
@@ -934,7 +958,10 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
         email: cleanText(customer.email || req.user?.email || '', 120),
         city: cleanCity,
         address: cleanAddress,
-        paymentMethod: cleanText(customer.paymentMethod, 40) || 'mada'
+        paymentMethod: cleanText(customer.paymentMethod, 40) || 'cod',
+        paymentReference: cleanText(customer.paymentReference || '', 140),
+        paymentReceiptImage: cleanSafeUrl(customer.paymentReceiptImage || ''),
+        paymentDetails: rawPaymentDetails
       },
       items: verifiedItems,
       subtotal: summary.subtotal,
@@ -945,10 +972,11 @@ app.post('/api/orders', publicWriteLimiter, (req, res) => {
       total: summary.total,
       appliedCoupon: validCouponCode,
       notes: cleanText(req.body.notes, 300),
-      status: 'قيد التجهيز' // Always enforce initial order status server-side
+      status: 'قيد الانتظار' // Always enforce initial order status server-side
     };
 
     const newOrder = addOrder(sanitizedOrder);
+    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: newOrder.id, action: 'CREATE' });
     res.status(201).json(newOrder);
   } catch (err) {
     console.error('[API] POST /orders error:', err);
@@ -961,17 +989,23 @@ app.patch('/api/orders/:id/status', requireAuth, (req, res) => {
     if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user)) {
       return res.status(403).json({ error: 'ليس لديك صلاحية تحديث حالة الطلبات' });
     }
-    const { status, shippingCost, approveShipping } = req.body;
-    const cleanStatus = status ? cleanText(status, 60) : undefined;
-    if (!cleanStatus && shippingCost === undefined && !approveShipping) {
+    const { status, shippingCost, approveShipping, archive } = req.body;
+    const rawCleanStatus = status ? cleanText(status, 60) : undefined;
+    const cleanStatus = rawCleanStatus ? normalizeOrderStatus(rawCleanStatus) : undefined;
+
+    if (cleanStatus && !ORDER_STATUS_OPTIONS.some((opt) => opt.value === cleanStatus)) {
+      return res.status(400).json({ error: 'حالة الطلب غير صالحة' });
+    }
+    if (!cleanStatus && shippingCost === undefined && !approveShipping && !archive) {
       return res.status(400).json({ error: 'حالة الطلب أو رسوم التوصيل مطلوبة' });
     }
     const updated = updateOrderStatus(req.params.id, cleanStatus, {
       shippingCost: shippingCost !== undefined && shippingCost !== null ? Number(shippingCost) : undefined,
-      approveShipping: Boolean(approveShipping)
+      approveShipping: Boolean(approveShipping),
+      archive: Boolean(archive)
     });
     if (!updated) return res.status(404).json({ error: 'الطلب غير موجود' });
-    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: updated.id });
+    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: updated.id, status: updated.status, isArchived: updated.isArchived });
     res.json(updated);
   } catch (err) {
     console.error('[API] PATCH /orders status error:', err);
@@ -979,18 +1013,25 @@ app.patch('/api/orders/:id/status', requireAuth, (req, res) => {
   }
 });
 
-app.delete('/api/orders/:id', requireAuth, (req, res) => {
+app.patch('/api/orders/:id/archive', requireAuth, (req, res) => {
   try {
     if (req.user.role !== 'admin' && !canAccessOrdersTab(req.user)) {
-      return res.status(403).json({ error: 'ليس لديك صلاحية حذف الطلبات' });
+      return res.status(403).json({ error: 'ليس لديك صلاحية أرشفة الطلبات' });
     }
-    const deleted = deleteOrder(req.params.id);
-    if (!deleted) return res.status(404).json({ error: 'الطلب غير موجود' });
-    res.json({ success: true, message: 'تم حذف الطلب بنجاح' });
+    const archived = archiveOrder(req.params.id);
+    if (!archived) return res.status(404).json({ error: 'الطلب غير موجود' });
+    broadcastRealtimeEvent('ORDERS_UPDATED', { orderId: archived.id, status: archived.status, isArchived: true });
+    res.json(archived);
   } catch (err) {
-    console.error('[API] DELETE /orders error:', err);
-    res.status(500).json({ error: 'تعذر حذف الطلب' });
+    console.error('[API] PATCH /orders archive error:', err);
+    res.status(500).json({ error: 'تعذر أرشفة الطلب' });
   }
+});
+
+app.delete('/api/orders/:id', requireAuth, (req, res) => {
+  return res.status(403).json({
+    error: 'حذف الطلبات ممنوع نهائياً للحفاظ على السجلات؛ يرجى أرشفة الطلب وترحيله إلى منتهية بدلاً من الحذف.'
+  });
 });
 
 // ---------------- USERS & RBAC ----------------
@@ -1209,10 +1250,10 @@ app.post('/api/admin/auth-config/test-email', requireAuth, async (req, res) => {
     await transporter.sendMail({
       from: `"${cfg.smtpFromName}" <${cfg.smtpUser}>`,
       to: targetEmail,
-      subject: 'اختبار نجاح خدمة التحقق بالبريد - متجر الملاك الصغير',
+      subject: 'اختبار نجاح خدمة التحقق بالبريد - شركة تجهيز المواليد',
       html: `<div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; padding: 20px; border: 1px solid #DF7E93; border-radius: 12px;">
         <h3 style="color: #DF7E93; margin-top: 0;">تم ربط بريد المتجر بنجاح ✅</h3>
-        <p>رسائل رموز التحقق الرقمية لعملاء متجر الملاك الصغير جاهزة للعمل والإرسال الآن.</p>
+        <p>رسائل رموز التحقق الرقمية لعملاء شركة تجهيز المواليد جاهزة للعمل والإرسال الآن.</p>
       </div>`
     });
     res.json({ success: true, message: `تم إرسال رسالة الاختبار بنجاح إلى ${targetEmail}` });
@@ -1365,7 +1406,7 @@ app.post('/api/auth/send-otp', otpLimiter, otpHourlyLimiter, async (req, res) =>
     const hash = hashOtpCode(cleanEmail, otpCode, salt);
 
     const db = loadDb();
-    const storeName = db.settings?.storeName || 'الملاك الصغير';
+    const storeName = db.settings?.storeName || 'شركة تجهيز المواليد';
     const transporter = getMailTransporter();
 
     await transporter.sendMail({
@@ -1667,7 +1708,7 @@ app.put('/api/settings', requireAuth, (req, res) => {
       'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'youtubeUrl',
       'footerTrustBadgeText', 'showFooterImportantLinks', 'showFooterPaymentMethods',
       'taxNumber', 'commercialRegister', 'testimonialsSubtitle',
-      'enableCustomNameEmbroidery', 'taxRatePercent'
+      'enableCustomNameEmbroidery', 'taxRatePercent', 'paymentMethodsConfig'
     ];
     const urlKeys = new Set(['logoUrl', 'instagramUrl', 'tiktokUrl', 'snapchatUrl', 'twitterUrl', 'facebookUrl', 'youtubeUrl']);
     const colorKeySet = new Set(colorKeys);
@@ -1713,6 +1754,36 @@ app.put('/api/settings', requireAuth, (req, res) => {
                 isActive: c.isActive !== false
               };
             });
+        } else if (key === 'paymentMethodsConfig' && req.body.paymentMethodsConfig && typeof req.body.paymentMethodsConfig === 'object' && !Array.isArray(req.body.paymentMethodsConfig)) {
+          const cleanCfg = {};
+          let methodCount = 0;
+          for (const [rawMethodId, m] of Object.entries(req.body.paymentMethodsConfig)) {
+            if (methodCount >= 30) break;
+            if (!m || typeof m !== 'object' || !/^[a-z0-9_-]{2,50}$/i.test(rawMethodId)) continue;
+            const fields = Array.isArray(m.fields)
+              ? m.fields.slice(0, 20).map((f, idx) => {
+                  const type = ['readonly', 'text', 'image'].includes(f?.type) ? f.type : 'text';
+                  return {
+                    id: cleanText(f?.id || `pf-${rawMethodId}-${idx}`, 60),
+                    label: cleanText(f?.label || '', 120) || 'حقل دفع',
+                    type,
+                    value: type === 'readonly' ? cleanText(f?.value || '', 300) : '',
+                    placeholder: type === 'text' ? cleanText(f?.placeholder || '', 140) : '',
+                    required: type === 'readonly' ? false : Boolean(f?.required)
+                  };
+                })
+              : [];
+            cleanCfg[rawMethodId] = {
+              id: rawMethodId,
+              label: cleanText(m.label || '', 80),
+              logoUrl: cleanSafeUrl(m.logoUrl || ''),
+              isCustom: Boolean(m.isCustom),
+              enabled: m.enabled !== false,
+              fields
+            };
+            methodCount++;
+          }
+          safeSettings.paymentMethodsConfig = cleanCfg;
         } else {
           safeSettings[key] = req.body[key];
         }
@@ -1862,7 +1933,7 @@ app.use('/api', (req, res) => {
 // Start Server
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`=================================================`);
-  console.log(`🚀 Little Angel Backend API Server is Running!`);
+  console.log(`🚀 شركة تجهيز المواليد Backend API Server is Running!`);
   console.log(`📡 URL: http://localhost:${PORT}`);
   console.log(`🩺 Health: http://localhost:${PORT}/api/health`);
   console.log(`🔒 Auth & RBAC Middleware Active`);

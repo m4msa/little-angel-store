@@ -1,6 +1,6 @@
 /**
  * Security and Sanitization Utilities
- * Little Angel Store (الملاك الصغير)
+ * شركة تجهيز المواليد (شركة تجهيز المواليد)
  * Clean Code & Security Hardening
  */
 

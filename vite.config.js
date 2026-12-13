@@ -48,7 +48,7 @@ export default defineConfig({
       }
     },
     watch: {
-      ignored: ['**/.vs/**', '**/node_modules/**', '**/cloudflared.exe', '**/tunnel_url.txt', '**/*.log', '**/server/data/**']
+      ignored: ['**/.vs/**', '**/node_modules/**', '**/dist/**', '**/cloudflared.exe', '**/tunnel_url.txt', '**/*.log', '**/server/**']
     }
   }
 })

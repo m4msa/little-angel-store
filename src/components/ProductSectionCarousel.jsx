@@ -1,6 +1,18 @@
 import React, { useRef, useState, useEffect, useMemo, memo } from 'react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import ProductCard from './ProductCard';
 import { handleImageError } from '../utils/catalogUtils';
+
+export const SECTION_TAGLINES = {
+  'hospital-sets': { tagline: 'فخامة التفاصيل تبدأ من لحظة الاستقبال', altTone: false },
+  'custom-embroidery': { tagline: 'كل غرزة تحكي قصة حب باسم صغيرك', altTone: true },
+  'swaddles': { tagline: 'نعومة قطنية دافئة وتطريز متقن بالاسم', altTone: false },
+  'moses-baskets': { tagline: 'راحة وأناقة لمولودك منذ اليوم الأول', altTone: true },
+  'heritage-clothes': { tagline: 'أصالة التراث السعودي بلمسة ملكية للصغار', altTone: false },
+  'strollers-cribs': { tagline: 'أمان وراحة وعملية في كل مشوار ولحظة نوم', altTone: true },
+  'play-mats': { tagline: 'تطريزات المناطيد والغيوم بلمسات ناعمة فاخرة', altTone: false },
+  'baby-clothes': { tagline: 'خامات قطن تركي 100% وتصاميم راقية للأولاد والبنات', altTone: true }
+};
 
 /**
  * ProductSectionCarousel displays a featured category banner with an auto-gliding,
@@ -8,6 +20,7 @@ import { handleImageError } from '../utils/catalogUtils';
  */
 function ProductSectionCarousel({
   title,
+  tagline,
   subtitle,
   storyName,
   image,
@@ -266,52 +279,76 @@ function ProductSectionCarousel({
 
   if (!products || products.length === 0) return null;
 
-  return (
-    <section className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 space-y-5 select-none">
-      
-      {/* 1. Category Banner Image (with robust fallback and direct navigation click) */}
-      {image && (
-        <div 
-          onClick={handleExplore}
-          className="relative w-full h-28 sm:h-40 md:h-52 lg:h-60 rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-300 bg-slate-50 cursor-pointer group"
-          title={`تصفحي كافة منتجات ${title}`}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              handleExplore();
-            }
-          }}
-        >
-          <img
-            src={image}
-            alt={title}
-            onError={handleImageError}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
-          />
-        </div>
-      )}
+  const fallbackMeta = SECTION_TAGLINES[categoryId] || { tagline: storyName || title, altTone: false };
+  const sectionMeta = {
+    ...fallbackMeta,
+    tagline: (typeof tagline === 'string' && tagline.trim()) ? tagline.trim() : fallbackMeta.tagline
+  };
 
-      {/* 2. Category Heading and Subtitle */}
-      <div 
+  return (
+    <section className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 lg:px-8 space-y-4 select-none">
+      
+      {/* 1. Theme-Aware Luxury Single-Photo Editorial Split Section Banner */}
+      <div
         onClick={handleExplore}
-        className="relative text-center space-y-1.5 flex flex-col items-center pt-1 cursor-pointer group"
+        className={`storefront-section-banner ${sectionMeta.altTone ? 'section-tone-alt' : ''} relative w-full rounded-2xl sm:rounded-3xl overflow-hidden border shadow-xs hover:shadow-md transition-all duration-300 cursor-pointer group`}
         title={`تصفحي كافة منتجات ${title}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleExplore();
+          }
+        }}
       >
-        <h3 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight group-hover:text-[#DF7E93] transition-colors">
-          {title}
-        </h3>
-        
-        {subtitle && (
-          <p className="text-xs sm:text-sm text-slate-600 group-hover:text-slate-800 transition-colors font-medium max-w-xl mx-auto">
-            {subtitle}
-          </p>
-        )}
+        {/* Subtle theme-aware decorative ambient glow */}
+        <div className="storefront-banner-glow pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl" />
+
+        <div className="grid grid-cols-12 items-stretch min-h-[145px] sm:min-h-[180px] md:min-h-[205px]">
+          {/* Right Side (RTL Start): Luxury Promotional Copy & CTA */}
+          <div className="col-span-7 sm:col-span-7 md:col-span-7 relative z-10 p-4 sm:p-6 md:p-8 flex flex-col justify-center gap-1.5 sm:gap-2 text-right">
+            <span className="storefront-section-pill inline-flex items-center gap-1.5 w-fit px-2.5 sm:px-3 py-1 rounded-full border text-[10px] sm:text-[11px] font-extrabold shadow-2xs">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span className="truncate">{sectionMeta.tagline}</span>
+            </span>
+
+            <h3 className="storefront-section-title text-base sm:text-2xl md:text-[26px] font-black leading-tight tracking-tight transition-colors">
+              {title}
+            </h3>
+
+            {subtitle && (
+              <p className="storefront-section-subtitle text-[11px] sm:text-xs md:text-sm leading-relaxed line-clamp-2 max-w-xl font-medium">
+                {subtitle}
+              </p>
+            )}
+
+            <div className="pt-1">
+              <span className="storefront-section-cta inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full border shadow-2xs transition-all">
+                <span>تصفحي التشكيلة ({products.length})</span>
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+              </span>
+            </div>
+          </div>
+
+          {/* Left Side (RTL End): Single Crisp Framed Real Product Photo */}
+          {image && (
+            <div className="col-span-5 sm:col-span-5 md:col-span-5 relative overflow-hidden min-h-[145px] sm:min-h-[180px] md:min-h-[205px]">
+              <img
+                src={image}
+                alt={title}
+                onError={handleImageError}
+                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                loading="lazy"
+              />
+              {/* Soft Theme-Aware Feathered Gradient Seam */}
+              <div className="storefront-banner-seam absolute inset-y-0 right-0 w-10 sm:w-16 pointer-events-none" />
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* 3. Horizontal Product Cards Carousel */}
+      {/* 2. Horizontal Product Cards Carousel */}
       <div className="relative">
         <div
           ref={containerRef}

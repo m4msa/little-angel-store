@@ -62,7 +62,7 @@ function ProductDetailView({
 }) {
   if (!product) return null;
 
-  const storeName = storeSettings?.storeName || 'الملاك الصغير';
+  const storeName = storeSettings?.storeName || 'شركة تجهيز المواليد';
   const whatsappNumber = storeSettings?.whatsappNumber || '967775302137';
 
   // 1. Build unified media items
@@ -458,8 +458,14 @@ function ProductDetailView({
                   </div>
                 </div>
               ) : (
-                /* High-Res Image with Smooth Magnifier Zoom */
-                <div className="w-full h-full overflow-hidden flex items-center justify-center">
+                /* High-Res Image with Ambient Soft Fill & Smooth Magnifier Zoom */
+                <div className="relative w-full h-full overflow-hidden flex items-center justify-center bg-slate-50">
+                  <img
+                    src={currentMedia.url}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-35 pointer-events-none select-none"
+                  />
                   <img
                     src={currentMedia.url}
                     alt={product.name}
@@ -469,7 +475,7 @@ function ProductDetailView({
                       transform: isZoomed ? 'scale(2.2)' : 'scale(1)',
                       transition: isZoomed ? 'transform 0.05s ease-out' : 'transform 0.3s ease-out'
                     }}
-                    className="w-full h-full object-contain pointer-events-none will-change-transform"
+                    className="relative z-10 w-full h-full object-contain pointer-events-none will-change-transform"
                   />
                 </div>
               )}

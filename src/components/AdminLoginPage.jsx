@@ -145,7 +145,7 @@ export default function AdminLoginPage({
           </div>
           <h2 className="text-2xl font-black text-slate-900">بوابة الإدارة والتسجيل</h2>
           <p className="text-xs text-slate-500">
-            تسجيل دخول آمن لإدارة متجر <strong>الملاك الصغير</strong>
+            تسجيل دخول آمن لإدارة <strong>شركة تجهيز المواليد</strong>
           </p>
         </div>
 

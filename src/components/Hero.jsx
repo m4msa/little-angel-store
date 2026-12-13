@@ -12,7 +12,7 @@ export default function Hero({ onExploreClick }) {
           <div className="lg:col-span-7 space-y-4 sm:space-y-6 text-center lg:text-right">
             <div className="inline-flex items-center gap-1.5 bg-pink-100 text-brand-700 px-3.5 py-1 rounded-full text-xs font-bold border border-pink-200">
               <Sparkles className="w-3.5 h-3.5 text-brand-500 shrink-0" />
-              <span>أفضل تشكيلة أطفال لعام 2026</span>
+              <span>شركة تجهيز المواليد • الدمام • شحن للمملكة والخليج</span>
             </div>
 
             <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-slate-900 leading-tight">
@@ -23,7 +23,7 @@ export default function Hero({ onExploreClick }) {
             </h2>
 
             <p className="text-slate-600 text-xs sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              نوفر في متجر <strong>الملاك الصغير</strong> أرقى تشكيلات ملابس المواليد، مستلزمات العناية اليومية، والألعاب التعليمية المصنوعة من مواد آمنة وصديقة للطفل مع توصيل سريع حتى باب منزلك.
+              نوفر في <strong>شركة تجهيز المواليد</strong> جميع مستلزمات وتجهيزات المواليد: أطقم استقبال وتطريز حسب الطلب، ديكورات مواليد ومداخل نحت وأسماء 3D، سرائر نكستومي وخشب، عربيات طيّارة وجلاسات وملابس أطفال مع شحن وتوصيل لجميع مناطق المملكة ومدن الخليج.
             </p>
 
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
@@ -44,8 +44,8 @@ export default function Hero({ onExploreClick }) {
             <div className="relative mx-auto max-w-sm sm:max-w-md">
               <div className="relative rounded-3xl overflow-hidden shadow-xl border-4 border-white">
                 <img
-                  src="https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80"
-                  alt="مستلزمات الملاك الصغير"
+                  src="/media/posts/tt-006.jpg"
+                  alt="تجهيز واستقبال المواليد - شركة تجهيز المواليد"
                   className="w-full h-64 sm:h-80 lg:h-96 object-cover"
                 />
                 <div className="absolute bottom-3 right-3 left-3 bg-white/90 backdrop-blur-md rounded-2xl p-3 shadow-md border border-white flex items-center justify-between">

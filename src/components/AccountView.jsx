@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   User, Mail, Phone, MapPin, Lock, ShoppingBag, Heart, ShieldCheck, 
   LogOut, CheckCircle2, AlertCircle, ArrowRight, Check, ChevronLeft, 
-  MessageCircle, Save, Sparkles, KeyRound, Eye, EyeOff 
+  MessageCircle, Save, Sparkles, KeyRound, Eye, EyeOff, FileText, Printer, X
 } from 'lucide-react';
 import { 
   sanitizeString, 
@@ -13,6 +14,15 @@ import {
   safeOpenExternal 
 } from '../utils/security';
 import { ARAB_COUNTRIES_GOVERNORATES, getGovernoratesForCountry } from '../data/arabCountries';
+import {
+  getOrderStatusMeta,
+  isOrderArchived,
+  normalizePhoneDigits,
+  getOrderDate,
+  escapeHtml,
+  formatOrderItemDetails
+} from '../utils/orderStatuses';
+import { getPaymentMethodLabel } from '../utils/paymentMethods';
 
 const SAUDI_CITIES = [
   'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 
@@ -537,19 +547,20 @@ export default function AccountView({
   const safeWishlist = Array.isArray(wishlist) ? wishlist : [];
   const safeProducts = Array.isArray(products) ? products : [];
 
-  const userOrders = safeOrders.filter((order) => {
-    if (!currentUser || !order) return false;
-    const matchId = order.customerId && order.customerId === currentUser.id;
-    const matchEmail =
-      currentUser.email &&
-      order.customer?.email &&
-      order.customer.email.toLowerCase() === currentUser.email.toLowerCase();
-    const matchPhone =
-      currentUser.phone &&
-      order.customer?.phone &&
-      order.customer.phone.replace(/[^0-9]/g, '') === currentUser.phone.replace(/[^0-9]/g, '');
-    return matchId || matchEmail || matchPhone;
-  });
+  const userOrders = safeOrders
+    .filter((order) => {
+      if (!currentUser || !order) return false;
+      const matchId = order.customerId && order.customerId === currentUser.id;
+      const matchEmail =
+        currentUser.email &&
+        order.customer?.email &&
+        order.customer.email.toLowerCase() === currentUser.email.toLowerCase();
+      const userPhone = normalizePhoneDigits(currentUser.phone);
+      const orderPhone = normalizePhoneDigits(order.customer?.phone);
+      const matchPhone = Boolean(userPhone && orderPhone && userPhone === orderPhone);
+      return matchId || matchEmail || matchPhone;
+    })
+    .sort((a, b) => (getOrderDate(b)?.getTime() || 0) - (getOrderDate(a)?.getTime() || 0));
 
   // Favorite products
   const favoriteProducts = safeProducts.filter((p) => p && safeWishlist.includes(p.id));
@@ -558,7 +569,7 @@ export default function AccountView({
   const openWhatsAppTracking = (order) => {
     if (!order) return;
     const whatsappNum = storeSettings?.whatsappNumber || '967775302137';
-    const storeName = storeSettings?.storeName || 'الملاك الصغير';
+    const storeName = storeSettings?.storeName || 'شركة تجهيز المواليد';
     const customerName = order.customer?.name || currentUser?.name || 'عميل المتجر';
     const orderId = order.id || 'N/A';
     const orderTotal = order.total || 0;
@@ -568,8 +579,192 @@ export default function AccountView({
     safeOpenExternal(waUrl);
   };
 
-  const fallbackProductImage =
-    'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=400&q=80';
+  // Selected order for full invoice & purchases list modal
+  const [selectedInvoiceOrderId, setSelectedInvoiceOrderId] = useState(null);
+  const selectedInvoiceOrder = selectedInvoiceOrderId
+    ? userOrders.find((o) => o && o.id === selectedInvoiceOrderId) || null
+    : null;
+
+  useEffect(() => {
+    if (!selectedInvoiceOrder) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [selectedInvoiceOrder]);
+
+  const handlePrintCustomerInvoice = (order) => {
+    if (!order) return;
+    const storeName = storeSettings?.storeName || 'شركة تجهيز المواليد';
+    const storeSubtitle = storeSettings?.storeSubtitle || 'شركة تجهيز المواليد';
+    const safeLogoUrl = sanitizeUrl(storeSettings?.logoUrl || '');
+    const statusMeta = getOrderStatusMeta(order.status);
+    const items = Array.isArray(order.items) ? order.items : [];
+    const shippingVal = order.shippingCost ?? order.shippingFee ?? 0;
+    const subtotalVal =
+      order.subtotal !== undefined
+        ? Number(order.subtotal) || 0
+        : items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
+    const discountVal = Number(order.discountAmount) || 0;
+    const paymentMethodLabel = getPaymentMethodLabel(
+      order.customer?.paymentMethod || order.paymentMethod,
+      storeSettings?.paymentMethodsConfig
+    );
+    const paymentRef = order.customer?.paymentReference || '';
+    const paymentDetailsList = Array.isArray(order.customer?.paymentDetails) ? order.customer.paymentDetails : [];
+    const paymentReceiptImg = order.customer?.paymentReceiptImage || '';
+    const paymentProofHtml = (() => {
+      const textItems = paymentDetailsList.filter((d) => d && d.type !== 'image' && d.value);
+      const imageItems = paymentDetailsList.filter((d) => d && d.type === 'image' && d.value);
+      if (imageItems.length === 0 && paymentReceiptImg) {
+        imageItems.push({ label: 'صورة إشعار التحويل', value: paymentReceiptImg });
+      }
+      const parts = [];
+      if (paymentRef && !textItems.some((d) => d.value === paymentRef)) {
+        parts.push(`<div><strong>الرقم المرجعي:</strong> <span dir="ltr" style="font-family:monospace;font-weight:700">${escapeHtml(paymentRef)}</span></div>`);
+      }
+      textItems.forEach((d) => {
+        parts.push(`<div><strong>${escapeHtml(d.label || 'بيان الدفع')}:</strong> <span style="font-family:monospace;font-weight:700">${escapeHtml(d.value)}</span></div>`);
+      });
+      const imgsHtml = imageItems
+        .map((img) => {
+          const safeImg = sanitizeUrl(img.value, '');
+          if (!safeImg) return '';
+          return `<div style="margin-top:8px"><div style="font-weight:700;margin-bottom:4px">${escapeHtml(img.label || 'صورة إشعار التحويل')}:</div><img src="${escapeHtml(safeImg)}" alt="" style="max-height:180px;max-width:100%;border:1px solid #e2e8f0;border-radius:8px;object-fit:contain" /></div>`;
+        })
+        .join('');
+      if (parts.length === 0 && !imgsHtml) return '';
+      return `<div class="box" style="display:block">${parts.join('')}${imgsHtml}</div>`;
+    })();
+
+    const itemsRowsHtml = items
+      .map((it, idx) => {
+        const qty = Math.max(1, Number(it.quantity) || 1);
+        const unitPrice = Math.max(0, Number(it.price) || 0);
+        const lineTotal = Math.round(unitPrice * qty * 100) / 100;
+        const details = formatOrderItemDetails(it);
+        return `
+          <tr>
+            <td class="num">${idx + 1}</td>
+            <td>
+              <div class="bold">${escapeHtml(it.name || 'منتج')}</div>
+              ${details ? `<div class="muted">${escapeHtml(details)}</div>` : ''}
+            </td>
+            <td class="num bold">${qty}</td>
+            <td class="num">${unitPrice.toLocaleString('en-US')} ر.س</td>
+            <td class="num bold">${lineTotal.toLocaleString('en-US')} ر.س</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>فاتورة الطلب ${escapeHtml(order.id)} - ${escapeHtml(storeName)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Cairo', 'Tajawal', Tahoma, Arial, sans-serif; color: #0f172a; margin: 0; font-size: 11px; line-height: 1.5; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #df7e93; padding-bottom: 12px; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 46px; height: 46px; object-fit: contain; border-radius: 10px; border: 1px solid #f1f5f9; }
+    .brand h1 { margin: 0; font-size: 18px; color: #8f2338; }
+    .brand p { margin: 2px 0 0; font-size: 10px; color: #64748b; }
+    .inv-meta { text-align: left; font-size: 10.5px; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+    th { background: #fdf1f4; color: #8f2338; padding: 7px; border: 1px solid #f5d0d8; text-align: right; font-weight: 800; }
+    td { padding: 7px; border: 1px solid #e2e8f0; vertical-align: top; }
+    .num { text-align: center; white-space: nowrap; }
+    .bold { font-weight: 700; }
+    .muted { font-size: 9.5px; color: #64748b; margin-top: 2px; }
+    .summary { margin-right: auto; width: 260px; border: 1px solid #f5d0d8; background: #fff8fa; border-radius: 10px; padding: 10px 12px; }
+    .summary-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .summary-total { border-top: 1px solid #f5d0d8; margin-top: 6px; padding-top: 6px; font-weight: 900; font-size: 13px; color: #8f2338; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      ${safeLogoUrl ? `<img src="${escapeHtml(safeLogoUrl)}" alt="" />` : ''}
+      <div>
+        <h1>${escapeHtml(storeName)}</h1>
+        <p>${escapeHtml(storeSubtitle)} — فاتورة مشتريات العميل</p>
+      </div>
+    </div>
+    <div class="inv-meta">
+      <div><strong>رقم الفاتورة / الطلب:</strong> ${escapeHtml(order.id)}</div>
+      <div><strong>التاريخ:</strong> ${escapeHtml(order.date || 'اليوم')}</div>
+      <div><strong>الحالة:</strong> ${escapeHtml(statusMeta.value)}</div>
+    </div>
+  </div>
+  <div class="box">
+    <div><strong>العميل:</strong> ${escapeHtml(order.customer?.name || currentUser?.name || '-')}</div>
+    <div><strong>رقم الجوال:</strong> <span dir="ltr">${escapeHtml(order.customer?.phone || currentUser?.phone || '-')}</span></div>
+    <div><strong>العنوان:</strong> ${escapeHtml([order.customer?.city, order.customer?.address].filter(Boolean).join(' - ') || '-')}</div>
+    <div><strong>طريقة الدفع:</strong> ${escapeHtml(paymentMethodLabel)}</div>
+  </div>
+  ${paymentProofHtml}
+  <table>
+    <thead>
+      <tr>
+        <th class="num" style="width:30px">#</th>
+        <th>الصنف والمواصفات</th>
+        <th class="num" style="width:55px">الكمية</th>
+        <th class="num" style="width:80px">سعر القطعة</th>
+        <th class="num" style="width:85px">الإجمالي</th>
+      </tr>
+    </thead>
+    <tbody>${itemsRowsHtml}</tbody>
+  </table>
+  <div class="summary">
+    <div class="summary-row"><span>المجموع الفرعي:</span><strong>${subtotalVal} ر.س</strong></div>
+    ${discountVal > 0 ? `<div class="summary-row"><span>الخصم${order.appliedCoupon ? ` (${escapeHtml(order.appliedCoupon)})` : ''}:</span><strong style="color:#e11d48">-${discountVal} ر.س</strong></div>` : ''}
+    <div class="summary-row"><span>رسوم التوصيل:</span><strong>${
+      order.shippingPendingApproval && !order.shippingApprovedByAdmin
+        ? 'بانتظار تحديد الإدارة'
+        : shippingVal === 0
+          ? 'مجاني'
+          : `${shippingVal} ر.س`
+    }</strong></div>
+    <div class="summary-row summary-total"><span>الإجمالي النهائي:</span><span>${order.total || 0} ر.س</span></div>
+  </div>
+</body>
+</html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      iframe.remove();
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    setTimeout(() => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } finally {
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1500);
+      }
+    }, 200);
+  };
+
+  const fallbackProductImage = '/media/posts/tt-000.jpg';
 
   // =========================================================================
   // VIEW 1: GUEST AUTHENTICATION (Login / Register Tabs)
@@ -628,7 +823,7 @@ export default function AccountView({
               <User className="w-8 h-8" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-              حسابي في {storeSettings?.storeName || 'الملاك الصغير'}
+              حسابي في {storeSettings?.storeName || 'شركة تجهيز المواليد'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
               سجلي دخولك أو أنشئي حسابك الفاخر لحفظ بيانات التوصيل، متابعة حالة طلباتك، وسرعة الشراء بضغطة زر.
@@ -1099,7 +1294,7 @@ export default function AccountView({
   // VIEW 2: LOGGED IN CUSTOMER DASHBOARD (لوحة حساب العميل)
   // =========================================================================
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-fadeIn">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* 1. Header Card: Welcome, User Avatar, and Navigation */}
       <div className="bg-white rounded-3xl p-5 sm:p-8 border border-pink-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-5">
         <div className="flex items-center gap-4">
@@ -1238,33 +1433,65 @@ export default function AccountView({
           ) : (
             <div className="space-y-4">
               {userOrders.map((order) => {
-                const statusColors = {
-                  'قيد التجهيز': 'bg-amber-50 text-amber-800 border-amber-200',
-                  'قيد المراجعة': 'bg-sky-50 text-sky-800 border-sky-200',
-                  'تم الشحن': 'bg-blue-50 text-blue-800 border-blue-200',
-                  'تم التوصيل': 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                  'ملغي': 'bg-rose-50 text-rose-800 border-rose-200'
-                };
+                const statusMeta = getOrderStatusMeta(order.status);
+                const archived = isOrderArchived(order);
+                const trackingSteps = [
+                  { label: 'قيد الانتظار', step: 0 },
+                  { label: 'جاري المعالجة', step: 1 },
+                  { label: 'تم الشحن', step: 2 },
+                  { label: archived ? 'منتهية' : 'تم التوصيل', step: 3 }
+                ];
 
                 return (
-                  <div key={order.id} className="bg-white rounded-3xl p-5 sm:p-6 border border-pink-100/90 shadow-xs space-y-4">
+                  <div
+                    key={order.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedInvoiceOrderId(order.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedInvoiceOrderId(order.id);
+                      }
+                    }}
+                    className="bg-white rounded-3xl p-5 sm:p-6 border border-pink-100/90 hover:border-[#DF7E93] hover:shadow-md shadow-xs space-y-4 transition-all cursor-pointer"
+                  >
                     {/* Order Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-black text-slate-900 text-sm">{order.id}</span>
-                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusColors[order.status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
-                            {order.status || 'قيد التجهيز'}
+                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusMeta.badgeClass}`}>
+                            {statusMeta.value}
                           </span>
+                          {archived && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                              طلب منتهي ومؤرشف
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-400 mt-0.5">تاريخ الطلب: {order.date || 'اليوم'}</p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => openWhatsAppTracking(order)}
-                          className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedInvoiceOrderId(order.id);
+                          }}
+                          className="bg-[#FDF1F4] hover:bg-[#DF7E93] text-[#8F2338] hover:text-white border border-pink-200 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>عرض الفاتورة والمشتريات</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openWhatsAppTracking(order);
+                          }}
+                          className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
                         >
                           <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
                           <span>تتبع عبر الواتساب</span>
@@ -1272,33 +1499,74 @@ export default function AccountView({
                       </div>
                     </div>
 
+                    {/* Visual Order Status Progress Bar */}
+                    {!statusMeta.isCancelled && (
+                      <div className="bg-slate-50/80 rounded-2xl p-3 border border-slate-100">
+                        <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                          {trackingSteps.map((s) => {
+                            const reached = statusMeta.stepIndex >= s.step;
+                            const isCurrent = statusMeta.stepIndex === s.step;
+                            return (
+                              <div key={s.step} className="flex flex-col items-center text-center gap-1">
+                                <div
+                                  className={`w-full h-1.5 rounded-full transition-colors ${
+                                    reached
+                                      ? archived && s.step === 3
+                                        ? 'bg-teal-500'
+                                        : 'bg-[#DF7E93]'
+                                      : 'bg-slate-200'
+                                  }`}
+                                />
+                                <span
+                                  className={`text-[10px] sm:text-[11px] font-bold ${
+                                    isCurrent
+                                      ? 'text-[#8F2338] font-black'
+                                      : reached
+                                        ? 'text-slate-700'
+                                        : 'text-slate-400'
+                                  }`}
+                                >
+                                  {s.step === statusMeta.stepIndex ? statusMeta.value : s.label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Order Items */}
                     <div className="space-y-2.5">
-                      {(order.items || []).map((it, idx) => (
-                        <div key={idx} className="flex items-center gap-3 p-3 bg-slate-50/70 rounded-2xl border border-slate-100">
-                          <img 
-                            src={sanitizeUrl(it.image, fallbackProductImage)} 
-                            alt={it.name || 'منتج'} 
-                            className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" 
-                          />
-                          <div className="flex-1 text-xs">
-                            <h4 className="font-bold text-slate-900">{it.name}</h4>
-                            <div className="flex flex-wrap gap-1.5 mt-1 text-[11px] text-slate-600">
-                              {it.selectedSize && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">المقاس: {it.selectedSize}</span>}
-                              {it.selectedColor && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">اللون: {it.selectedColor}</span>}
-                              {it.customBabyName && (
-                                <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-md font-black">
-                                  تطريز اسم: "{it.customBabyName}"
-                                </span>
-                              )}
+                      {(order.items || []).map((it, idx) => {
+                        const sizeVal = it.selectedSize || it.size;
+                        const colorVal = it.selectedColor || it.color;
+                        const embroideryVal = it.customBabyName || it.embroideryName;
+                        return (
+                          <div key={idx} className="flex items-center gap-3 p-3 bg-slate-50/70 rounded-2xl border border-slate-100">
+                            <img 
+                              src={sanitizeUrl(it.image, fallbackProductImage)} 
+                              alt={it.name || 'منتج'} 
+                              className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" 
+                            />
+                            <div className="flex-1 text-xs">
+                              <h4 className="font-bold text-slate-900">{it.name}</h4>
+                              <div className="flex flex-wrap gap-1.5 mt-1 text-[11px] text-slate-600">
+                                {sizeVal && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">المقاس: {sizeVal}</span>}
+                                {colorVal && <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">اللون: {colorVal}</span>}
+                                {embroideryVal && (
+                                  <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-md font-black">
+                                    تطريز اسم: "{embroideryVal}"
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-left shrink-0">
+                              <span className="font-bold text-slate-900 text-xs">{it.price} ر.س</span>
+                              <span className="block text-[10px] text-slate-400">الكمية: {it.quantity || 1}</span>
                             </div>
                           </div>
-                          <div className="text-left shrink-0">
-                            <span className="font-bold text-slate-900 text-xs">{it.price} ر.س</span>
-                            <span className="block text-[10px] text-slate-400">الكمية: {it.quantity || 1}</span>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     {/* Order Total Footer */}
@@ -1584,6 +1852,260 @@ export default function AccountView({
           )}
         </div>
       )}
+
+      {/* ========================================================= */}
+      {/* MODAL: CUSTOMER ORDER INVOICE & PURCHASES LIST */}
+      {/* ========================================================= */}
+      {selectedInvoiceOrder && (() => {
+        const invMeta = getOrderStatusMeta(selectedInvoiceOrder.status);
+        const invArchived = isOrderArchived(selectedInvoiceOrder);
+        const invItems = Array.isArray(selectedInvoiceOrder.items) ? selectedInvoiceOrder.items : [];
+        const invShipping = selectedInvoiceOrder.shippingCost ?? selectedInvoiceOrder.shippingFee ?? 0;
+        const invSubtotal =
+          selectedInvoiceOrder.subtotal !== undefined
+            ? Number(selectedInvoiceOrder.subtotal) || 0
+            : invItems.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
+        const invDiscount = Number(selectedInvoiceOrder.discountAmount) || 0;
+        const invTotalPieces = invItems.reduce((s, it) => s + Math.max(1, Number(it.quantity) || 1), 0);
+
+        const invoiceModal = (
+          <div
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-xs overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`فاتورة الطلب ${selectedInvoiceOrder.id}`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedInvoiceOrderId(null);
+            }}
+          >
+            <div
+              className="bg-white rounded-3xl w-full max-w-xl shadow-2xl border border-pink-100 my-auto max-h-[92vh] overflow-y-auto flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Sticky Header */}
+              <div className="sticky top-0 z-20 bg-white border-b border-pink-100 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900">
+                      فاتورة الطلب: {selectedInvoiceOrder.id}
+                    </h3>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${invMeta.badgeClass}`}>
+                      {invMeta.value}
+                    </span>
+                    {invArchived && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                        مؤرشف
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    تاريخ الطلب: {selectedInvoiceOrder.date || 'اليوم'} • إجمالي القطع: {invTotalPieces} قطعة
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintCustomerInvoice(selectedInvoiceOrder)}
+                    className="bg-[#DF7E93] hover:bg-[#c9667d] text-white font-black px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>طباعة / PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInvoiceOrderId(null)}
+                    className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                    aria-label="إغلاق الفاتورة"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Invoice Body */}
+              <div className="p-4 sm:p-6 space-y-5">
+                {/* Customer & Shipping Details */}
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">اسم العميل</span>
+                    <strong className="text-slate-900">{selectedInvoiceOrder.customer?.name || currentUser?.name || '-'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">رقم الجوال</span>
+                    <strong className="text-slate-900 font-mono" dir="ltr">
+                      {selectedInvoiceOrder.customer?.phone || currentUser?.phone || '-'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">عنوان التوصيل</span>
+                    <strong className="text-slate-900">
+                      {[selectedInvoiceOrder.customer?.city, selectedInvoiceOrder.customer?.address].filter(Boolean).join(' - ') || '-'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">طريقة الدفع</span>
+                    <strong className="text-slate-900">
+                      {getPaymentMethodLabel(
+                        selectedInvoiceOrder.customer?.paymentMethod || selectedInvoiceOrder.paymentMethod,
+                        storeSettings?.paymentMethodsConfig
+                      )}
+                    </strong>
+                  </div>
+                  {selectedInvoiceOrder.customer?.paymentReference && (
+                    <div className="sm:col-span-2 pt-1 border-t border-slate-200/70">
+                      <span className="text-slate-400 block text-[11px]">الرقم المرجعي للعملية</span>
+                      <strong className="text-brand-700 font-mono text-xs break-all">
+                        {selectedInvoiceOrder.customer.paymentReference}
+                      </strong>
+                    </div>
+                  )}
+                  {Array.isArray(selectedInvoiceOrder.customer?.paymentDetails) && selectedInvoiceOrder.customer.paymentDetails.length > 0 && (
+                    <div className="sm:col-span-2 pt-2 border-t border-slate-200/70 space-y-2">
+                      <span className="text-slate-500 font-bold block text-[11px]">تفاصيل ومرفقات الدفع:</span>
+                      {selectedInvoiceOrder.customer.paymentDetails.map((detail, dIdx) => (
+                        <div key={detail.id || dIdx} className="bg-white border border-slate-200 rounded-xl p-2.5">
+                          <span className="text-[11px] font-bold text-slate-600 block mb-1">{detail.label}:</span>
+                          {detail.type === 'image' ? (
+                            <a href={sanitizeUrl(detail.value, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                              <img
+                                src={sanitizeUrl(detail.value, fallbackProductImage)}
+                                alt={detail.label}
+                                className="max-h-44 rounded-xl border border-slate-200 object-contain"
+                              />
+                            </a>
+                          ) : (
+                            <span className="font-mono font-bold text-slate-900 text-xs break-all">{detail.value}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {(!selectedInvoiceOrder.customer?.paymentDetails || selectedInvoiceOrder.customer.paymentDetails.length === 0) && selectedInvoiceOrder.customer?.paymentReceiptImage && (
+                    <div className="sm:col-span-2 pt-2 border-t border-slate-200/70">
+                      <span className="text-slate-500 font-bold block text-[11px] mb-1">صورة إشعار التحويل:</span>
+                      <a href={sanitizeUrl(selectedInvoiceOrder.customer.paymentReceiptImage, '')} target="_blank" rel="noopener noreferrer" className="inline-block">
+                        <img
+                          src={sanitizeUrl(selectedInvoiceOrder.customer.paymentReceiptImage, fallbackProductImage)}
+                          alt="صورة إشعار التحويل"
+                          className="max-h-44 rounded-xl border border-slate-200 object-contain"
+                        />
+                      </a>
+                    </div>
+                  )}
+                  {selectedInvoiceOrder.notes && (
+                    <div className="sm:col-span-2 pt-1 border-t border-slate-200/70">
+                      <span className="text-slate-400 block text-[11px]">ملاحظات الطلب</span>
+                      <span className="text-slate-700 font-medium">{selectedInvoiceOrder.notes}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Purchases List */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-black text-slate-800">
+                    قائمة المشتريات والأصناف ({invItems.length} صنف / {invTotalPieces} قطعة):
+                  </h4>
+                  <div className="space-y-2">
+                    {invItems.map((it, idx) => {
+                      const sizeVal = it.selectedSize || it.size;
+                      const colorVal = it.selectedColor || it.color;
+                      const embroideryVal = it.customBabyName || it.embroideryName;
+                      const qty = Math.max(1, Number(it.quantity) || 1);
+                      const unitPrice = Math.max(0, Number(it.price) || 0);
+                      const lineTotal = Math.round(unitPrice * qty * 100) / 100;
+                      return (
+                        <div key={idx} className="flex items-center gap-3 p-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
+                          <img
+                            src={sanitizeUrl(it.image, fallbackProductImage)}
+                            alt={it.name || 'منتج'}
+                            className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0"
+                          />
+                          <div className="flex-1 min-w-0 text-xs">
+                            <p className="font-bold text-slate-900">{it.name}</p>
+                            <div className="flex flex-wrap gap-1.5 mt-1 text-[11px] text-slate-600">
+                              {sizeVal && <span className="bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">المقاس: {sizeVal}</span>}
+                              {colorVal && <span className="bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">اللون: {colorVal}</span>}
+                              {embroideryVal && (
+                                <span className="bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded-md font-black">
+                                  تطريز: "{embroideryVal}"{it.threadColor ? ` (${it.threadColor})` : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-left shrink-0">
+                            <span className="font-black text-[#8F2338] text-xs block">{lineTotal} ر.س</span>
+                            <span className="text-[10px] text-slate-400 block">{unitPrice} ر.س × {qty}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Financial Summary */}
+                <div className="bg-pink-50/60 rounded-2xl p-4 border border-pink-200/80 space-y-2 text-xs">
+                  <div className="flex justify-between text-slate-600">
+                    <span>المجموع الفرعي للمنتجات:</span>
+                    <span className="font-bold text-slate-900">{invSubtotal} ر.س</span>
+                  </div>
+                  {invDiscount > 0 && (
+                    <div className="flex justify-between text-rose-600">
+                      <span>الخصم{selectedInvoiceOrder.appliedCoupon ? ` (${selectedInvoiceOrder.appliedCoupon})` : ''}:</span>
+                      <span className="font-bold">-{invDiscount} ر.س</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-slate-600">
+                    <span>رسوم التوصيل:</span>
+                    <span className="font-bold text-slate-900">
+                      {selectedInvoiceOrder.shippingPendingApproval && !selectedInvoiceOrder.shippingApprovedByAdmin
+                        ? 'بانتظار موافقة وتحديد الإدارة'
+                        : invShipping === 0
+                          ? 'مجاني'
+                          : `${invShipping} ر.س`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-pink-200 text-sm font-black text-[#8F2338]">
+                    <span>الإجمالي النهائي للفاتورة:</span>
+                    <span>{selectedInvoiceOrder.total || 0} ر.س</span>
+                  </div>
+                </div>
+
+              {/* Footer Actions */}
+              <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintCustomerInvoice(selectedInvoiceOrder)}
+                    className="bg-[#DF7E93] hover:bg-[#c9667d] text-white font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>طباعة / حفظ الفاتورة PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openWhatsAppTracking(selectedInvoiceOrder)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>تتبع عبر الواتساب</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedInvoiceOrderId(null)}
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs cursor-pointer"
+                >
+                  إغلاق
+                </button>
+              </div>
+              </div>
+            </div>
+          </div>
+        );
+
+        return typeof document !== 'undefined' ? createPortal(invoiceModal, document.body) : invoiceModal;
+      })()}
     </div>
   );
 }
